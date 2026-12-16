@@ -53,9 +53,12 @@ document.addEventListener("keydown", e => {
 
 /* ---------- device ---------- */
 (function showDevice() {
-  // Kokoro runs on the CPU (WebAssembly) in this version, whatever the device has.
-  $("#deviceText").textContent = "Runs on this device";
-  $("#deviceStatus").title = "Speech is made in your browser on this device's CPU. Your text is not sent anywhere.";
+  // Kokoro runs on the CPU (WebAssembly). With cross-origin isolation (coi.js) it can use several cores.
+  const multi = window.crossOriginIsolated;
+  $("#deviceText").textContent = multi ? "Runs on this device · multi-core" : "Runs on this device";
+  $("#deviceStatus").title = multi
+    ? "Speech is made in your browser using several CPU cores. Your text is not sent anywhere."
+    : "Speech is made in your browser on one CPU core. Your text is not sent anywhere.";
   $("#deviceStatus").classList.add("ready");
 })();
 
@@ -605,7 +608,7 @@ async function runKokoro(text, voice, speed, { button = null } = {}) {
       segs.push({ start: off / res.rate, end: (off + c.audio.length) / res.rate, w0, n: nWords });
       off += c.audio.length; w0 += nWords;
     }
-    return { url: URL.createObjectURL(encodeWav(all, res.rate)), segs, secs: total / res.rate, took: (performance.now() - t0) / 1000 };
+    return { url: URL.createObjectURL(encodeWav(all, res.rate)), segs, secs: total / res.rate, took: (performance.now() - (genStart ?? t0)) / 1000 };
   } finally {
     clearInterval(ticker);
     download.close();

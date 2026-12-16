@@ -58,7 +58,8 @@ Check these ranges against each library when we wire up the engines.
 - [x] Logo: user-supplied "zpeak" speaker wordmark (a vector SVG version is still to do)
 - [ ] Finalise the UI with the user
 - [x] Kokoro-82M runs in the browser (kokoro-js 1.2.1, q8, WASM, in a Web Worker; 28 English voices)
-- [ ] Speed up Kokoro: multi-threaded WASM (needs cross-origin isolation) or WebGPU
+- [x] Multi-threaded WASM through a cross-origin-isolation service worker (coi-sw.js): about 1.5x faster
+- [ ] Optional: WebGPU for Kokoro (fp32, ~326 MB download)
 - [ ] Supertonic 3 through onnxruntime-web
 - [ ] Pocket TTS (needs converting) and voice cloning
 - [ ] Deploy to GitHub Pages
