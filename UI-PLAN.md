@@ -52,12 +52,15 @@ Check these ranges against each library when we wire up the engines.
 
 ## Status
 
-- [x] Landing page with the mic and Enter Studio
+- [x] Landing page: logo left, text and Enter Studio right
 - [x] Studio UI (TTS, Clone, Compare, History)
 - [x] Name: Zpeak
 - [x] Logo: user-supplied "zpeak" speaker wordmark (a vector SVG version is still to do)
 - [ ] Finalise the UI with the user
-- [ ] Discuss and wire up running the models in the browser (Kokoro through kokoro-js; Supertonic through onnxruntime-web; Pocket TTS needs converting)
+- [x] Kokoro-82M runs in the browser (kokoro-js 1.2.1, q8, WASM, in a Web Worker; 28 English voices)
+- [ ] Speed up Kokoro: multi-threaded WASM (needs cross-origin isolation) or WebGPU
+- [ ] Supertonic 3 through onnxruntime-web
+- [ ] Pocket TTS (needs converting) and voice cloning
 - [ ] Deploy to GitHub Pages
 
 ## Run it locally

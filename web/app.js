@@ -1,5 +1,5 @@
-/* Zpeak UI. The engines are not connected yet: Generate plays each model's
-   reference clip so the whole flow (player, waveform, word highlight, history) can be tried. */
+/* Zpeak UI. Kokoro-82M runs for real in the browser (kokoro-worker.js).
+   Supertonic 3 and Pocket TTS are not connected yet: Generate plays their reference clip. */
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -52,16 +52,11 @@ document.addEventListener("keydown", e => {
 });
 
 /* ---------- device ---------- */
-(async function detectDevice() {
-  const box = $("#deviceStatus"), txt = $("#deviceText");
-  let gpu = false;
-  try { gpu = !!(navigator.gpu && (await navigator.gpu.requestAdapter())); } catch {}
-  const cores = navigator.hardwareConcurrency || "?";
-  txt.textContent = gpu ? `This device · WebGPU` : `This device · CPU · ${cores} threads`;
-  box.title = gpu
-    ? "Your browser supports WebGPU. The models can use your graphics chip."
-    : "No WebGPU here. The models will run on the CPU (WebAssembly), which is slower.";
-  box.classList.add("ready");
+(function showDevice() {
+  // Kokoro runs on the CPU (WebAssembly) in this version, whatever the device has.
+  $("#deviceText").textContent = "Runs on this device";
+  $("#deviceStatus").title = "Speech is made in your browser on this device's CPU. Your text is not sent anywhere.";
+  $("#deviceStatus").classList.add("ready");
 })();
 
 /* ---------- views ---------- */
@@ -108,7 +103,7 @@ function renderVoiceCard() {
   av.textContent = initials(v);
   $("#voiceName").textContent = v.name;
   $("#voiceDesc").textContent = v.custom ? "Cloned voice · Pocket TTS" : `${v.lang} · ${v.gender} · ${v.id}`;
-  const canPreview = v.id === m.sampleVoice || v.custom;
+  const canPreview = m.id === "kokoro" || v.id === m.sampleVoice || v.custom;
   $("#previewBtn").disabled = !canPreview;
   $("#previewBtn").title = canPreview ? "Preview" : "Preview will work once the engine is connected";
 }
@@ -209,8 +204,8 @@ setInterval(() => {
 function renderModelMenu() {
   const menu = $("#modelMenu");
   menu.innerHTML = Object.values(MODELS).map(m => `
-    <button class="model-opt ${m.id === state.model ? "is-active" : ""}" role="option" data-id="${m.id}" aria-selected="${m.id === state.model}">
-      <span class="row">${m.name} ${m.clone ? '<span class="badge">Clones voices</span>' : ""}</span>
+    <button class="model-opt ${m.id === state.model ? "is-active" : ""}" role="option" data-id="${m.id}" aria-selected="${m.id === state.model}" ${m.available ? "" : 'disabled aria-disabled="true"'}>
+      <span class="row">${m.name} ${m.available ? "" : '<span class="soon">Coming soon</span>'}</span>
       <span class="model-line">${m.line}</span>
       <span class="meta">${m.params} · ${m.download} · ${m.rate}</span>
     </button>`).join("");
@@ -226,7 +221,7 @@ $("#modelBtn").addEventListener("click", e => {
 document.addEventListener("click", e => { if (!e.target.closest(".model-pick")) closeModelMenu(); });
 
 function setModel(id) {
-  if (id === state.model) return;
+  if (id === state.model || !MODELS[id].available) return;
   stopAudio();
   state.model = id;
   state.tip = 0;
@@ -329,9 +324,20 @@ function stopReading() {
   script.classList.remove("reading");
   words = [];
 }
+/* segments: [{ start, end, w0, n }] in seconds / word indexes, from real per-sentence audio.
+   Without them, the highlight is spread evenly over the clip. */
+let segments = null;
+function wordIndexAt(t, dur) {
+  if (segments && segments.length) {
+    const s = segments.find(s => t < s.end) || segments[segments.length - 1];
+    const f = Math.min(1, Math.max(0, (t - s.start) / Math.max(0.001, s.end - s.start)));
+    return s.w0 + Math.min(s.n - 1, Math.floor(f * s.n));
+  }
+  return Math.floor((dur ? t / dur : 0) * words.length);
+}
 function highlight(p) {
   if (!words.length) return;
-  const idx = Math.min(words.length - 1, Math.floor(p * words.length));
+  const idx = Math.min(words.length - 1, p >= 1 ? words.length - 1 : wordIndexAt(audio.currentTime, audio.duration));
   words.forEach((w, i) => { w.classList.toggle("done", i < idx); w.classList.toggle("now", i === idx); });
   const now = words[idx];
   if (now) {
@@ -393,16 +399,17 @@ function drawWave(canvas, peaks, progress = 0) {
 const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 let activeCanvas = null, activeBtn = null;
 
-function playSrc(src, { canvas = null, btn = null, read = false } = {}) {
+function playSrc(src, { canvas = null, btn = null, read = false, segs = null } = {}) {
   stopAudio();
   currentSrc = src;
   activeCanvas = canvas;
   activeBtn = btn;
   readingMode = read;
+  segments = segs;
   audio.src = src;
   getPeaks(src).then(p => { currentPeaks = p; if (canvas) drawWave(canvas, p, 0); });
   if (read) startReading();
-  audio.play().catch(() => toast("Couldn't play the audio in this browser."));
+  audio.play().catch(() => { if (readingMode) stopReading(); readingMode = false; setPlayingUI(false); toast("Ready. Press play to listen."); });
 }
 function stopAudio() {
   audio.pause();
@@ -414,6 +421,11 @@ function setPlayingUI(on) {
   $("#player").classList.toggle("playing", on && activeCanvas === $("#wave"));
   $$(".cmp-play, .hist-play").forEach(b => b.classList.toggle("dark", on && b === activeBtn));
 }
+// smooth word highlight while playing (timeupdate only fires ~4 times a second)
+(function tick() {
+  if (readingMode && !audio.paused) highlight(0);
+  requestAnimationFrame(tick);
+})();
 audio.addEventListener("play", () => setPlayingUI(true));
 audio.addEventListener("pause", () => setPlayingUI(false));
 audio.addEventListener("ended", () => {
@@ -425,13 +437,12 @@ audio.addEventListener("timeupdate", () => {
   const p = audio.duration ? audio.currentTime / audio.duration : 0;
   if (activeCanvas) drawWave(activeCanvas, currentPeaks, p);
   if (activeCanvas === $("#wave")) $("#time").textContent = `${fmtTime(audio.currentTime)} / ${fmtTime(audio.duration || 0)}`;
-  if (readingMode) highlight(p);
 });
 
 $("#playBtn").addEventListener("click", () => {
   if (!currentSrc) return;
   if (audio.paused) {
-    if (activeCanvas !== $("#wave")) return playSrc(currentSrc, { canvas: $("#wave"), read: true });
+    if (activeCanvas !== $("#wave")) return playSrc(currentSrc, { canvas: $("#wave"), read: true, segs: lastSegments });
     if (!readingMode) { readingMode = true; startReading(); }
     audio.play();
   } else stopAudio();
@@ -443,34 +454,217 @@ $("#wave").addEventListener("click", e => {
 });
 addEventListener("resize", () => { if (activeCanvas) drawWave(activeCanvas, currentPeaks, audio.duration ? audio.currentTime / audio.duration : 0); });
 
+/* ---------- Kokoro engine (runs in kokoro-worker.js) ---------- */
+const kokoro = {
+  worker: null, ready: false, nextId: 1, jobs: new Map(), onProgress: null,
+  start() {
+    if (this.worker) return;
+    this.worker = new Worker("kokoro-worker.js", { type: "module" });
+    this.worker.onmessage = ({ data }) => {
+      if (data.type === "progress") return this.onProgress && this.onProgress(data.loaded, data.total);
+      if (data.type === "ready") { this.ready = true; return; }
+      const job = this.jobs.get(data.id);
+      if (!job) return;
+      if (data.type === "chunk") job.onChunk && job.onChunk(data.count, data.progress);
+      if (data.type === "done") { this.jobs.delete(data.id); job.resolve(data); }
+      if (data.type === "error") { this.jobs.delete(data.id); job.reject(new Error(data.message)); }
+    };
+    this.worker.onerror = e => {
+      for (const j of this.jobs.values()) j.reject(new Error(e.message || "The voice engine failed to start."));
+      this.jobs.clear(); this.worker = null; this.ready = false;
+    };
+  },
+  generate(text, { voice, speed }, onChunk) {
+    this.start();
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.jobs.set(id, { resolve, reject, onChunk });
+      this.worker.postMessage({ id, text, voice, speed });
+    });
+  },
+};
+
+function encodeWav(samples, rate) {
+  const buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVE");
+  str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+/* First-time download popup. It waits a moment before opening, so a model that is
+   already in the browser cache (loads in under a second) never flashes it. */
+const download = {
+  timer: null, dismissed: false, shown: false,
+  open(name) {
+    this.dismissed = false;
+    $("#dlModel").textContent = name;
+    $("#dlFill").style.width = "0";
+    $("#dlPct").textContent = "0%";
+    $("#dlAmount").textContent = "Starting…";
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.dismissed) { $("#dlPopup").hidden = false; this.shown = true; } }, 700);
+  },
+  update(loaded, total) {
+    const pct = Math.min(100, Math.round((loaded / total) * 100));
+    $("#dlFill").style.width = pct + "%";
+    $("#dlBar").setAttribute("aria-valuenow", pct);
+    $("#dlPct").textContent = pct + "%";
+    $("#dlAmount").textContent = `${MB(loaded)} of ${MB(total)} MB`;
+  },
+  close() {
+    clearTimeout(this.timer);
+    this.dismissed = true;
+    $("#dlPopup").hidden = true;
+    this.shown = false;
+  },
+};
+$("#dlHide").addEventListener("click", () => {
+  download.close();
+  toast("Still downloading. Progress is shown on the Generate button.");
+});
+
+const countWords = t => t.split(/\s+/).filter(w => w && !/^<\w+>$/.test(w)).length;
+const MB = n => (n / 1048576).toFixed(0);
+
+/** Runs Kokoro and returns { url, segs, secs, took }. Status goes to the notice line and button. */
+async function runKokoro(text, voice, speed, { button = null } = {}) {
+  const n = $("#notice");
+  const label = button && button.textContent;
+  const setBtn = (t, level) => {
+    if (!button) return;
+    button.textContent = t;
+    if (level === undefined) return button.classList.remove("is-busy");
+    button.classList.add("is-busy");
+    button.style.setProperty("--level", level);
+  };
+  if (!kokoro.ready) {
+    n.hidden = false;
+    n.textContent = "Loading Kokoro-82M…";
+    download.open("Kokoro-82M");
+    kokoro.onProgress = (l, t) => {
+      if (t < 5 * 1048576) return; // skip the tiny config files before the model starts
+      const pct = Math.min(99, Math.round((l / t) * 100));
+      setBtn(`Loading ${pct}%`, Math.max(.12, pct / 100));
+      n.textContent = `Downloading Kokoro-82M: ${MB(l)} of ${MB(t)} MB`;
+      download.update(l, t);
+    };
+  }
+  setBtn(kokoro.ready ? "Generating 0%" : "Loading…", .12);
+  const t0 = performance.now();
+
+  /* Smooth progress. Kokoro only reports back when a whole sentence is finished, and the
+     first one includes a warm-up, so the real number jumps in big steps. Between steps we
+     estimate from this device's measured speed (chars per second, remembered between visits),
+     never going past 95% or backwards. Each finished sentence corrects the estimate. */
+  const totalChars = text.replace(/\s+/g, "").length || 1;
+  const RATE_KEY = "zpeak.kokoro.charsPerSec";
+  let rate = parseFloat(localStorage.getItem(RATE_KEY)) || 2;
+  let genStart = null, done = 0, shown = 0;
+  const show = (p, count) => {
+    shown = Math.max(shown, Math.min(p, 1));
+    const pct = Math.round(shown * 100);
+    setBtn(`Generating ${pct}%`, Math.max(.12, shown));
+    n.hidden = false;
+    n.textContent = count ? `Making speech on this device: ${pct}% (sentence ${count} done)` : `Making speech on this device: ${pct}%`;
+  };
+  const ticker = setInterval(() => {
+    if (!kokoro.ready) return;
+    if (genStart === null) { genStart = performance.now(); download.close(); }
+    const est = ((performance.now() - genStart) / 1000) * rate / totalChars;
+    show(Math.min(.95, Math.max(done, est)));
+  }, 200);
+
+  try {
+    const res = await kokoro.generate(text, { voice, speed }, (count, progress) => {
+      download.close();
+      done = progress;
+      if (genStart !== null) {
+        const secs = (performance.now() - genStart) / 1000;
+        if (secs > 0.5) rate = (progress * totalChars) / secs;
+      }
+      show(progress, count);
+    });
+    if (genStart !== null) {
+      const secs = (performance.now() - genStart) / 1000;
+      if (secs > 0.5) localStorage.setItem(RATE_KEY, String(totalChars / secs));
+    }
+    const total = res.chunks.reduce((a, c) => a + c.audio.length, 0);
+    const all = new Float32Array(total);
+    const segs = [];
+    let off = 0, w0 = 0;
+    for (const c of res.chunks) {
+      all.set(c.audio, off);
+      const nWords = Math.max(1, countWords(c.text));
+      segs.push({ start: off / res.rate, end: (off + c.audio.length) / res.rate, w0, n: nWords });
+      off += c.audio.length; w0 += nWords;
+    }
+    return { url: URL.createObjectURL(encodeWav(all, res.rate)), segs, secs: total / res.rate, took: (performance.now() - t0) / 1000 };
+  } finally {
+    clearInterval(ticker);
+    download.close();
+    setBtn(label);
+  }
+}
+
 /* ---------- generate ---------- */
+let lastSegments = null;
 $("#generateBtn").addEventListener("click", async () => {
   const text = scriptText();
   if (!text) return;
-  const m = model(), v = currentVoice(), btn = $("#generateBtn");
+  const m = model(), v = currentVoice(), btn = $("#generateBtn"), n = $("#notice");
   stopAudio();
   btn.disabled = true;
-  btn.textContent = "Generating…";
-  await new Promise(r => setTimeout(r, 700));
-  btn.textContent = "Generate";
+  let src, segs = null;
+
+  if (m.id === "kokoro") {
+    try {
+      const r = await runKokoro(text.replace(/<\w+>/g, " "), v.id, state.settings.kokoro.speed, { button: btn });
+      src = r.url; segs = r.segs;
+      n.hidden = false;
+      n.textContent = `Made on this device with Kokoro-82M · ${v.id} · ${r.secs.toFixed(1)} s of audio in ${r.took.toFixed(1)} s.`;
+    } catch (err) {
+      btn.disabled = false;
+      n.hidden = false;
+      n.textContent = `Kokoro couldn't run: ${err.message}. Check your internet connection for the first download, then try again.`;
+      return;
+    }
+  } else {
+    await new Promise(r => setTimeout(r, 400));
+    src = v.custom && v.url ? v.url : m.sample;
+    n.hidden = false;
+    n.textContent = `${m.name} isn't connected yet. Playing its reference clip (${m.sampleVoice}), so this is not your text.`;
+  }
   btn.disabled = false;
 
-  const src = v.custom && v.url ? v.url : m.sample;
+  lastSegments = segs;
   $("#player").hidden = false;
   $("#download").href = src;
-  $("#download").download = `${m.id}-${v.id}.wav`;
-  const n = $("#notice");
-  n.hidden = false;
-  n.textContent = `Engine not connected yet. Playing the ${m.name} reference clip (${m.sampleVoice}), so this is not your text.`;
-
-  state.history.unshift({ text, model: m.name, voice: v.name, src, settings: { ...state.settings[m.id] }, at: new Date() });
+  $("#download").download = `zpeak-${m.id}-${v.id}.wav`;
+  state.history.unshift({ text, model: m.name, voice: v.name, src, segs, settings: { ...state.settings[m.id] }, at: new Date() });
   $("#historyCount").textContent = state.history.length;
-  playSrc(src, { canvas: $("#wave"), read: true });
+  playSrc(src, { canvas: $("#wave"), read: true, segs });
 });
 
-$("#previewBtn").addEventListener("click", () => {
-  const m = model(), v = currentVoice();
+$("#previewBtn").addEventListener("click", async () => {
+  const m = model(), v = currentVoice(), b = $("#previewBtn");
   if (v.custom && v.url) return playSrc(v.url);
+  if (m.id === "kokoro") {
+    b.disabled = true;
+    try {
+      const r = await runKokoro(`Hi, I'm ${v.name}. This is how I sound.`, v.id, state.settings.kokoro.speed);
+      playSrc(r.url);
+    } catch (err) {
+      toast(`Preview failed: ${err.message}`);
+    } finally { b.disabled = false; }
+    return;
+  }
   if (v.id === m.sampleVoice) { playSrc(m.sample); toast(`Preview: ${v.name}`); }
 });
 
@@ -598,7 +792,7 @@ function renderCompare() {
         <dt>Voices</dt><dd>${m.voices.length} presets${m.clone ? " + your own" : ""}</dd>
         <dt>Licence</dt><dd>${m.license}</dd>
       </dl>
-      <button class="btn btn-line mono use">Use in Studio</button>`;
+      <button class="btn btn-line mono use" ${m.available ? "" : "disabled"}>${m.available ? "Use in Studio" : "Coming soon"}</button>`;
     const cv = $("canvas", card), pb = $(".cmp-play", card);
     getPeaks(m.sample).then(p => drawWave(cv, p, 0));
     pb.addEventListener("click", () => {
@@ -643,7 +837,7 @@ function renderAbout() {
     </div>`).join("") + `
     <div class="card">
       <h4>How it runs</h4>
-      <p>The page is static. When you generate, your browser downloads the model once and keeps it in its cache. The audio is made on your laptop or phone, so your text is never sent to a server. A browser with WebGPU (recent Chrome or Edge) is much faster. Without it, the models run on the CPU.</p>
+      <p>Zpeak is a static page with no server behind it. The first time you press Generate, your browser downloads the model from Hugging Face and keeps it for next time. After that, the speech is made on your laptop or phone, and your text never leaves it. Kokoro works today. Supertonic 3 and Pocket TTS play a reference clip until they are connected.</p>
     </div>`;
 }
 

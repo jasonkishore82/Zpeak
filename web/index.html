@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zpeak</title>
-<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/favicon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -17,25 +20,17 @@
   <div class="landing-inner">
     <h1 class="logo-hero"><img src="assets/zpeak-logo-black.png" alt="Zpeak" width="1000" height="544"></h1>
 
-    <div class="mic-wrap" aria-hidden="true">
-      <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
-      <svg class="mic" viewBox="0 0 120 160" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="36" y="8" width="48" height="84" rx="24"/>
-        <path d="M36 40h14M36 56h14M36 72h14M70 40h14M70 56h14M70 72h14" stroke-width="3" opacity=".45"/>
-        <path d="M20 72c0 22 18 40 40 40s40-18 40-40"/>
-        <path d="M60 112v26"/>
-        <path d="M38 150h44"/>
-      </svg>
-    </div>
+    <div class="landing-copy">
 
-    <p class="landing-title">Text to speech that runs on your own device.</p>
-    <p class="landing-sub">Three open voice models. Nothing you type leaves your browser.</p>
+    <p class="landing-title">Text to speech that runs in your browser.</p>
+    <p class="landing-sub">Type something and hear it read aloud. The voice is made on your own laptop or phone, so your text is never sent to a server.</p>
 
     <button id="enterStudio" class="btn btn-dark btn-lg">Enter Studio <span class="kbd">↵</span></button>
 
     <ul class="landing-models mono">
-      <li>Kokoro-82M</li><li>Supertonic 3</li><li>Pocket TTS</li>
+      <li class="live">Kokoro-82M</li><li>Supertonic 3 · soon</li><li>Pocket TTS · soon</li>
     </ul>
+    </div>
   </div>
 </section>
 
@@ -44,7 +39,7 @@
 
   <header class="topbar">
     <button class="brand" id="toLanding" title="Back to start">
-      <img src="assets/zpeak-logo-black.png" alt="Zpeak" class="brand-logo">
+      <img src="assets/zpeak-z.png" alt="Zpeak" class="brand-logo">
     </button>
     <nav class="topnav mono" aria-label="Main">
       <button data-view="tts" class="is-active">Studio</button>
@@ -61,9 +56,9 @@
     <button class="side-item is-active" data-view="tts">
       <svg viewBox="0 0 20 20"><path d="M3 10h2M7 6v8M11 3v14M15 7v6M17 10h0"/></svg>Text to Speech
     </button>
-    <button class="side-item" data-view="clone" id="sideClone">
+    <button class="side-item" data-view="clone" id="sideClone" disabled title="Voice cloning comes with Pocket TTS in a later version">
       <svg viewBox="0 0 20 20"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 10a6 6 0 0 0 12 0M10 16v2"/></svg>Voice Cloning
-      <span class="tag mono" id="cloneTag">Pocket</span>
+      <span class="tag mono soon-tag" id="cloneTag">Soon</span>
     </button>
     <p class="side-label mono">Library</p>
     <button class="side-item" data-view="compare">
@@ -91,9 +86,9 @@
         </div>
 
         <div id="script" class="script" contenteditable="plaintext-only" spellcheck="false"
-             data-placeholder="Type or paste what you want to hear…">Bring your attention to the crown of your head… Notice any sensations there. Slowly let your awareness travel down to your forehead, your eyes, your jaw.
+             data-placeholder="Type or paste what you want to hear…">Paste a paragraph here and press Generate. Zpeak reads it aloud with a voice model that runs on this device, so nothing you write is uploaded.
 
-If you notice any tension, imagine it softening with each breath.</div>
+Try changing the voice or the speed on the right, then generate again to compare.</div>
 
         <div class="player" id="player" hidden>
           <button class="icon-btn dark" id="playBtn" aria-label="Play">
@@ -255,6 +250,18 @@ If you notice any tension, imagine it softening with each breath.</div>
       </div>
     </div>
     <div class="voice-list" id="voiceList"></div>
+  </div>
+</div>
+
+<!-- First-time model download -->
+<div class="sheet-backdrop" id="dlPopup" hidden>
+  <div class="dl" role="dialog" aria-modal="true" aria-labelledby="dlTitle">
+    <p class="mono muted">First-time setup</p>
+    <h3 id="dlTitle">Downloading <span id="dlModel">Kokoro-82M</span></h3>
+    <p class="dl-body">The voice model is saved in your browser, so this happens only once. After that, Zpeak works without downloading it again.</p>
+    <div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dlBar"><span id="dlFill"></span></div>
+    <div class="dl-meta mono"><span id="dlAmount">Starting…</span><span id="dlPct">0%</span></div>
+    <button class="btn btn-line mono" id="dlHide">Hide, keep downloading</button>
   </div>
 </div>
 

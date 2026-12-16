@@ -16,16 +16,12 @@ function kokoroVoice(id) {
   };
 }
 
+// kokoro-js runs only the English voices in the browser (American "a" and British "b").
 const KOKORO_IDS = [
   "af_heart", "af_alloy", "af_aoede", "af_bella", "af_jessica", "af_kore", "af_nicole", "af_nova",
   "af_river", "af_sarah", "af_sky", "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam",
   "am_michael", "am_onyx", "am_puck", "am_santa",
   "bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george", "bm_lewis",
-  "ef_dora", "em_alex", "em_santa", "ff_siwis",
-  "hf_alpha", "hf_beta", "hm_omega", "hm_psi", "if_sara", "im_nicola",
-  "jf_alpha", "jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo",
-  "pf_dora", "pm_alex", "pm_santa",
-  "zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi", "zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang",
 ];
 
 const SUPERTONIC_LANGS = [
@@ -43,11 +39,12 @@ const MODELS = {
     id: "kokoro",
     name: "Kokoro-82M",
     version: "v1.0",
-    line: "Most natural voice on a CPU",
+    line: "Natural English voices · light enough for a CPU",
     params: "82M",
     download: "≈ 90 MB",
     rate: "24 kHz",
     license: "Apache 2.0",
+    available: true,
     clone: false,
     sample: "samples/kokoro-af_heart.wav",
     sampleVoice: "af_heart",
@@ -59,21 +56,22 @@ const MODELS = {
     tags: [],
     tips: [
       ["Punctuation sets the pace", "Commas give short pauses and full stops give longer ones. An ellipsis (…) makes a soft, trailing pause."],
-      ["Pick the voice for the language", "Each Kokoro voice is tied to one language. The first letter of its ID tells you which: a = American, b = British, f = French, and so on."],
+      ["American or British", "Voice IDs starting with a are American English and b are British English. Pick one that matches your spelling and accent."],
       ["Spell out tricky words", "If a name is said wrongly, write it the way it sounds, for example “Kee-ah” for “Kia”."],
     ],
-    about: "A small, high-quality model by hexgrad. It has 50+ preset voices in 9 languages. It runs in the browser through kokoro-js.",
+    about: "A small, high-quality model by hexgrad, running in your browser through kokoro-js. The browser version has 28 English voices (American and British). The first run downloads about 90 MB, which the browser keeps for next time.",
   },
 
   supertonic: {
     id: "supertonic",
     name: "Supertonic 3",
     version: "v3",
-    line: "Very fast · 31 languages · 44.1 kHz",
+    line: "31 languages · 44.1 kHz",
     params: "99M",
     download: "≈ 400 MB",
     rate: "44.1 kHz",
     license: "OpenRAIL-M",
+    available: false,
     clone: false,
     sample: "samples/supertonic3-M1.wav",
     sampleVoice: "M1",
@@ -101,11 +99,12 @@ const MODELS = {
     id: "pocket",
     name: "Pocket TTS",
     version: "Kyutai",
-    line: "Clones a voice · real-time on a CPU",
+    line: "Voice cloning · English",
     params: "100M",
     download: "≈ 230 MB",
     rate: "24 kHz",
     license: "Check model card",
+    available: false,
     clone: true,
     sample: "samples/pocket-tts-alba.wav",
     sampleVoice: "alba",
