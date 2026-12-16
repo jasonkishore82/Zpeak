@@ -281,7 +281,8 @@ select:focus, input[type=text]:focus, input[type=search]:focus { outline: none; 
 .row-item .t { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-item .m { margin: 0; font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 
-.compare-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.compare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.no-sample { height: 48px; display: grid; place-items: center; border: 1px dashed var(--line-2); border-radius: var(--r-sm); margin: 0; }
 .cmp { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .cmp h4 { margin: 0; font-size: 15px; }
 .cmp .line { color: var(--muted); font-size: 12px; margin: -8px 0 0; }
@@ -368,7 +369,8 @@ select:focus, input[type=text]:focus, input[type=search]:focus { outline: none; 
 .dl-bar { height: 6px; border-radius: 3px; background: var(--canvas); overflow: hidden; }
 .dl-bar span { display: block; height: 100%; width: 0; background: var(--ink); border-radius: 3px; transition: width .3s ease; }
 .dl-meta { display: flex; justify-content: space-between; color: var(--ink-2); }
-.dl .btn { align-self: flex-end; margin-top: 6px; }
+.dl-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+#dlCancel:hover { color: var(--rec); background: #fbeceb; }
 
 /* ---------- liquid busy state (Generate button) ----------
    --level: 0..1, how full the button is. Two wave layers drift at different speeds. */
@@ -400,3 +402,10 @@ select:focus, input[type=text]:focus, input[type=search]:focus { outline: none; 
 .side-item:disabled { opacity: .45; cursor: not-allowed; }
 .side-item:disabled:hover { background: none; color: var(--ink-2); }
 .side-item .tag.soon-tag { background: none; border: 1px solid var(--line-2); color: var(--muted); }
+
+/* ---------- downloaded model: size + delete ---------- */
+.storage { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; padding: 0 2px; }
+.storage .mono { font-size: 10px; color: var(--muted); }
+.storage button { font-size: 10px; color: var(--ink-2); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.storage button:hover { border-color: var(--ink); color: var(--ink); }
+.storage button.confirm { background: var(--rec); border-color: var(--rec); color: #fff; }

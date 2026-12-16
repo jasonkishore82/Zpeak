@@ -477,6 +477,19 @@ const kokoro = {
       this.jobs.clear(); this.worker = null; this.ready = false;
     };
   },
+  /** Stops the worker (and any download in progress). The next generate starts a fresh one. */
+  cancel() {
+    if (!this.worker) return;
+    this.worker.terminate();
+    this.worker = null;
+    this.ready = false;
+    for (const j of this.jobs.values()) {
+      const err = new Error("Cancelled");
+      err.cancelled = true;
+      j.reject(err);
+    }
+    this.jobs.clear();
+  },
   generate(text, { voice, speed }, onChunk) {
     this.start();
     const id = this.nextId++;
@@ -502,18 +515,22 @@ function encodeWav(samples, rate) {
 }
 
 /* First-time download popup. It waits a moment before opening, so a model that is
-   already in the browser cache (loads in under a second) never flashes it. */
+   already in the browser cache (loads in under a second) never flashes it.
+   "active" stays true while the download runs, even if the user hides the popup,
+   so clicking the Generate button can bring it back (with Cancel). */
 const download = {
-  timer: null, dismissed: false, shown: false,
+  timer: null, active: false,
   open(name) {
-    this.dismissed = false;
+    this.active = true;
     $("#dlModel").textContent = name;
     $("#dlFill").style.width = "0";
     $("#dlPct").textContent = "0%";
     $("#dlAmount").textContent = "Starting…";
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => { if (!this.dismissed) { $("#dlPopup").hidden = false; this.shown = true; } }, 700);
+    this.timer = setTimeout(() => { if (this.active) this.show(); }, 700);
   },
+  show() { if (this.active) $("#dlPopup").hidden = false; },
+  hide() { clearTimeout(this.timer); $("#dlPopup").hidden = true; },
   update(loaded, total) {
     const pct = Math.min(100, Math.round((loaded / total) * 100));
     $("#dlFill").style.width = pct + "%";
@@ -521,16 +538,15 @@ const download = {
     $("#dlPct").textContent = pct + "%";
     $("#dlAmount").textContent = `${MB(loaded)} of ${MB(total)} MB`;
   },
-  close() {
-    clearTimeout(this.timer);
-    this.dismissed = true;
-    $("#dlPopup").hidden = true;
-    this.shown = false;
-  },
+  close() { this.active = false; this.hide(); },
 };
-$("#dlHide").addEventListener("click", () => {
+$("#dlCancel").addEventListener("click", () => {
   download.close();
-  toast("Still downloading. Progress is shown on the Generate button.");
+  kokoro.cancel();
+});
+$("#dlHide").addEventListener("click", () => {
+  download.hide();
+  toast("Still downloading. Click the Generate button to see progress or cancel.");
 });
 
 const countWords = t => t.split(/\s+/).filter(w => w && !/^<\w+>$/.test(w)).length;
@@ -616,14 +632,83 @@ async function runKokoro(text, voice, speed, { button = null } = {}) {
   }
 }
 
+/* ---------- downloaded model: show its size, let the user delete it ---------- */
+const storage = {
+  MODEL_KEY: "Kokoro-82M-v1.0-ONNX",
+  async entries() {
+    if (!("caches" in window)) return [];
+    const out = [];
+    for (const name of ["transformers-cache", "kokoro-voices"]) {
+      if (!(await caches.has(name))) continue;
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        if (name === "transformers-cache" && !req.url.includes(this.MODEL_KEY)) continue;
+        out.push({ cache, req });
+      }
+    }
+    return out;
+  },
+  async size() {
+    let bytes = 0;
+    for (const { cache, req } of await this.entries()) {
+      const res = await cache.match(req);
+      if (!res) continue;
+      const len = parseInt(res.headers.get("content-length"), 10);
+      bytes += Number.isFinite(len) ? len : (await res.blob()).size;
+    }
+    return bytes;
+  },
+  async refresh() {
+    try {
+      const bytes = await this.size();
+      $("#storage").hidden = bytes === 0;
+      $("#storageText").textContent = `Kokoro saved in this browser · ${MB(bytes)} MB`;
+    } catch { $("#storage").hidden = true; }
+  },
+  async remove() {
+    kokoro.cancel();
+    for (const { cache, req } of await this.entries()) await cache.delete(req);
+    await this.refresh();
+  },
+};
+let delTimer;
+$("#storageDel").addEventListener("click", async () => {
+  const b = $("#storageDel");
+  if (!b.classList.contains("confirm")) {
+    b.classList.add("confirm");
+    b.textContent = "Confirm delete";
+    clearTimeout(delTimer);
+    delTimer = setTimeout(() => { b.classList.remove("confirm"); b.textContent = "Delete"; }, 4000);
+    return;
+  }
+  clearTimeout(delTimer);
+  b.classList.remove("confirm");
+  b.textContent = "Delete";
+  stopAudio();
+  await storage.remove();
+  const n = $("#notice");
+  n.hidden = false;
+  n.textContent = "Kokoro-82M was deleted from this browser. It will download again the next time you press Generate. Other browsers and devices keep their own copy.";
+  toast("Model deleted from this browser.");
+});
+storage.refresh();
+
 /* ---------- generate ---------- */
-let lastSegments = null;
+let lastSegments = null, genBusy = false;
+function setGenBusy(on) {
+  genBusy = on;
+  const b = $("#generateBtn");
+  b.setAttribute("aria-busy", String(on));
+  b.title = on ? "Working… click to see the download progress" : "";
+}
 $("#generateBtn").addEventListener("click", async () => {
   const text = scriptText();
   if (!text) return;
   const m = model(), v = currentVoice(), btn = $("#generateBtn"), n = $("#notice");
+  // While busy the button stays clickable: during a download it reopens the download popup.
+  if (genBusy) { download.show(); return; }
   stopAudio();
-  btn.disabled = true;
+  setGenBusy(true);
   let src, segs = null;
 
   if (m.id === "kokoro") {
@@ -633,9 +718,11 @@ $("#generateBtn").addEventListener("click", async () => {
       n.hidden = false;
       n.textContent = `Made on this device with Kokoro-82M · ${v.id} · ${r.secs.toFixed(1)} s of audio in ${r.took.toFixed(1)} s.`;
     } catch (err) {
-      btn.disabled = false;
+      setGenBusy(false);
       n.hidden = false;
-      n.textContent = `Kokoro couldn't run: ${err.message}. Check your internet connection for the first download, then try again.`;
+      n.textContent = err.cancelled
+        ? "Download cancelled. Press Generate to start it again."
+        : `Kokoro couldn't run: ${err.message}. Check your internet connection for the first download, then try again.`;
       return;
     }
   } else {
@@ -644,9 +731,10 @@ $("#generateBtn").addEventListener("click", async () => {
     n.hidden = false;
     n.textContent = `${m.name} isn't connected yet. Playing its reference clip (${m.sampleVoice}), so this is not your text.`;
   }
-  btn.disabled = false;
+  setGenBusy(false);
 
   lastSegments = segs;
+  storage.refresh();
   $("#player").hidden = false;
   $("#download").href = src;
   $("#download").download = `zpeak-${m.id}-${v.id}.wav`;
@@ -664,7 +752,8 @@ $("#previewBtn").addEventListener("click", async () => {
       const r = await runKokoro(`Hi, I'm ${v.name}. This is how I sound.`, v.id, state.settings.kokoro.speed);
       playSrc(r.url);
     } catch (err) {
-      toast(`Preview failed: ${err.message}`);
+      if (err.cancelled) { $("#notice").textContent = "Download cancelled."; }
+      else toast(`Preview failed: ${err.message}`);
     } finally { b.disabled = false; }
     return;
   }
@@ -784,24 +873,26 @@ function renderCompare() {
     card.className = "card cmp";
     card.innerHTML = `
       <h4>${m.name}</h4><p class="line">${m.line}</p>
-      <canvas height="48"></canvas>
+      ${m.sample ? `<canvas height="48"></canvas>
       <div class="foot">
         <button class="icon-btn cmp-play" aria-label="Play ${m.name}"><svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg></button>
         <span class="mono muted">Voice: ${m.sampleVoice}</span>
-      </div>
+      </div>` : `<p class="mono muted no-sample">No sample yet</p>`}
       <dl>
         <dt>Size</dt><dd>${m.params} parameters · ${m.download}</dd>
         <dt>Output</dt><dd>${m.rate}</dd>
-        <dt>Voices</dt><dd>${m.voices.length} presets${m.clone ? " + your own" : ""}</dd>
+        <dt>Voices</dt><dd>${m.voicesLabel || `${m.voices.length} presets${m.clone ? " + your own" : ""}`}</dd>
         <dt>Licence</dt><dd>${m.license}</dd>
       </dl>
       <button class="btn btn-line mono use" ${m.available ? "" : "disabled"}>${m.available ? "Use in Studio" : "Coming soon"}</button>`;
     const cv = $("canvas", card), pb = $(".cmp-play", card);
-    getPeaks(m.sample).then(p => drawWave(cv, p, 0));
-    pb.addEventListener("click", () => {
-      if (activeBtn === pb && !audio.paused) return stopAudio();
-      playSrc(m.sample, { canvas: cv, btn: pb });
-    });
+    if (m.sample) {
+      getPeaks(m.sample).then(p => drawWave(cv, p, 0));
+      pb.addEventListener("click", () => {
+        if (activeBtn === pb && !audio.paused) return stopAudio();
+        playSrc(m.sample, { canvas: cv, btn: pb });
+      });
+    }
     $(".use", card).addEventListener("click", () => { setModel(m.id); showView("tts"); });
     grid.appendChild(card);
   }
@@ -835,7 +926,7 @@ function renderAbout() {
       <p>${m.about}</p>
       <div class="facts">
         <span>${m.params} params</span><span>${m.download}</span><span>${m.rate}</span>
-        <span>${m.voices.length} voices</span>${m.clone ? "<span>Voice cloning</span>" : ""}<span>${m.license}</span>
+        <span>${m.voicesLabel || m.voices.length + " voices"}</span>${m.clone ? "<span>Voice cloning</span>" : ""}<span>${m.license}</span>
       </div>
     </div>`).join("") + `
     <div class="card">

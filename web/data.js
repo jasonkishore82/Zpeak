@@ -124,6 +124,28 @@ const MODELS = {
     ],
     about: "A lightweight model by Kyutai that streams in real time on a CPU. It can copy a voice from a few seconds of audio.",
   },
+
+  mms: {
+    id: "mms",
+    name: "MMS-TTS",
+    version: "Meta",
+    line: "1,100+ languages · one small model per language",
+    params: "36M",
+    download: "≈ 30–150 MB per language",
+    rate: "16 kHz",
+    license: "CC BY-NC 4.0 (non-commercial)",
+    available: false,
+    clone: false,
+    sample: null,
+    sampleVoice: null,
+    voices: [],
+    voicesLabel: "One voice per language",
+    defaultVoice: null,
+    settings: [],
+    tags: [],
+    tips: [["Coming soon", "MMS-TTS will add speech for over 1,100 languages, including many that other models don't cover."]],
+    about: "Meta's Massively Multilingual Speech project. Each language has its own small VITS model, so you download only the languages you use. The voice quality is plainer than Kokoro's, but no other open model covers as many languages. Its licence doesn't allow commercial use.",
+  },
 };
 
 const COMPARE_LINE = "Delegated my whole project to an AI agent. It delegated a little too well.";

@@ -233,6 +233,10 @@ Try changing the voice or the speed on the right, then generate again to compare
         <svg class="chev" viewBox="0 0 20 20"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>
       </button>
       <div class="model-menu card" id="modelMenu" role="listbox" hidden></div>
+      <div class="storage" id="storage" hidden>
+        <span class="mono" id="storageText">Saved on this device</span>
+        <button class="mono" id="storageDel" title="Remove the downloaded model from this browser. Other browsers and devices keep their own copy.">Delete</button>
+      </div>
     </div>
   </aside>
 </div>
@@ -259,10 +263,13 @@ Try changing the voice or the speed on the right, then generate again to compare
   <div class="dl" role="dialog" aria-modal="true" aria-labelledby="dlTitle">
     <p class="mono muted">First-time setup</p>
     <h3 id="dlTitle">Downloading <span id="dlModel">Kokoro-82M</span></h3>
-    <p class="dl-body">The voice model is saved in your browser, so this happens only once. After that, Zpeak works without downloading it again.</p>
+    <p class="dl-body">The voice model is saved in this browser, so this happens only once here. After that, Zpeak works without downloading it again.</p>
     <div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dlBar"><span id="dlFill"></span></div>
     <div class="dl-meta mono"><span id="dlAmount">Starting…</span><span id="dlPct">0%</span></div>
-    <button class="btn btn-line mono" id="dlHide">Hide, keep downloading</button>
+    <div class="dl-actions">
+      <button class="btn btn-ghost mono" id="dlCancel">Cancel download</button>
+      <button class="btn btn-line mono" id="dlHide">Hide, keep downloading</button>
+    </div>
   </div>
 </div>
 
