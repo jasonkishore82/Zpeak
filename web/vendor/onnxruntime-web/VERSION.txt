@@ -1,0 +1,2 @@
+onnxruntime-web 1.31.1 from npm (dist/ort.wasm.min.mjs, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm).
+License: MIT, Copyright (c) Microsoft Corporation. https://github.com/microsoft/onnxruntime/blob/main/LICENSE

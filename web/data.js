@@ -68,10 +68,10 @@ const MODELS = {
     version: "v3",
     line: "31 languages · 44.1 kHz",
     params: "99M",
-    download: "≈ 400 MB",
+    download: "≈ 380 MB",
     rate: "44.1 kHz",
     license: "OpenRAIL-M",
-    available: false,
+    available: true,
     clone: false,
     sample: "samples/supertonic3-M1.wav",
     sampleVoice: "M1",
@@ -92,7 +92,7 @@ const MODELS = {
       ["More steps, cleaner audio", "Quality steps trade speed for clarity. The default is 8. Use 4–5 for quick drafts and 12–16 for final clips."],
       ["Set the language", "Every voice can speak all 31 languages. Choose the language that matches your text for the right pronunciation."],
     ],
-    about: "An on-device model by Supertone that runs with ONNX Runtime. It has 10 voices that each speak 31 languages, and it supports expression tags.",
+    about: "An on-device model by Supertone, running in your browser through ONNX Runtime Web. It has 10 voices that each speak 31 languages, and it supports expression tags. The first run downloads about 380 MB, so it suits a laptop better than a phone.",
   },
 
   pocket: {

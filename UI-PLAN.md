@@ -60,9 +60,10 @@ Check these ranges against each library when we wire up the engines.
 - [x] Kokoro-82M runs in the browser (kokoro-js 1.2.1, q8, WASM, in a Web Worker; 28 English voices)
 - [x] Multi-threaded WASM through a cross-origin-isolation service worker (coi-sw.js): about 1.5x faster
 - [ ] Optional: WebGPU for Kokoro (fp32, ~326 MB download)
-- [ ] Supertonic 3 through onnxruntime-web
+- [x] Supertonic 3 runs in the browser (onnxruntime-web 1.31.1, WASM, fp32 ONNX from Hugging Face, ~380 MB; text processing ported from the Python SDK)
 - [ ] Pocket TTS (needs converting) and voice cloning
-- [ ] Deploy to GitHub Pages
+- [x] Deploy to GitHub Pages (Actions workflow on the `deploy` branch)
+- [ ] MMS-TTS (listed, greyed out)
 
 ## Run it locally
 

@@ -1,5 +1,5 @@
-/* Zpeak UI. Kokoro-82M runs for real in the browser (kokoro-worker.js).
-   Supertonic 3 and Pocket TTS are not connected yet: Generate plays their reference clip. */
+/* Zpeak UI. Kokoro-82M (kokoro-worker.js) and Supertonic 3 (supertonic-worker.js) run for
+   real in the browser. Pocket TTS and MMS-TTS are not connected yet. */
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -231,6 +231,7 @@ function setModel(id) {
   $("#player").hidden = true;
   $("#notice").hidden = true;
   renderAll();
+  storage.refresh();
   toast(`Model: ${MODELS[id].name}`);
 }
 
@@ -457,14 +458,14 @@ $("#wave").addEventListener("click", e => {
 });
 addEventListener("resize", () => { if (activeCanvas) drawWave(activeCanvas, currentPeaks, audio.duration ? audio.currentTime / audio.duration : 0); });
 
-/* ---------- Kokoro engine (runs in kokoro-worker.js) ---------- */
-const kokoro = {
+/* ---------- voice engines: each model runs in its own module worker ---------- */
+const makeEngine = file => ({
   worker: null, ready: false, nextId: 1, jobs: new Map(), onProgress: null,
   start() {
     if (this.worker) return;
-    this.worker = new Worker("kokoro-worker.js", { type: "module" });
+    this.worker = new Worker(file, { type: "module" });
     this.worker.onmessage = ({ data }) => {
-      if (data.type === "progress") return this.onProgress && this.onProgress(data.loaded, data.total);
+      if (data.type === "progress") return this.onProgress && this.onProgress(data.loaded, data.total, data.cached);
       if (data.type === "ready") { this.ready = true; return; }
       const job = this.jobs.get(data.id);
       if (!job) return;
@@ -490,14 +491,18 @@ const kokoro = {
     }
     this.jobs.clear();
   },
-  generate(text, { voice, speed }, onChunk) {
+  generate(text, opts, onChunk) {
     this.start();
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.jobs.set(id, { resolve, reject, onChunk });
-      this.worker.postMessage({ id, text, voice, speed });
+      this.worker.postMessage({ id, text, ...opts });
     });
   },
+});
+const engines = {
+  kokoro: makeEngine("kokoro-worker.js"),
+  supertonic: makeEngine("supertonic-worker.js"),
 };
 
 function encodeWav(samples, rate) {
@@ -519,9 +524,10 @@ function encodeWav(samples, rate) {
    "active" stays true while the download runs, even if the user hides the popup,
    so clicking the Generate button can bring it back (with Cancel). */
 const download = {
-  timer: null, active: false,
-  open(name) {
+  timer: null, active: false, engine: null,
+  open(name, engine) {
     this.active = true;
+    this.engine = engine;
     $("#dlModel").textContent = name;
     $("#dlFill").style.width = "0";
     $("#dlPct").textContent = "0%";
@@ -541,8 +547,9 @@ const download = {
   close() { this.active = false; this.hide(); },
 };
 $("#dlCancel").addEventListener("click", () => {
+  const e = download.engine;
   download.close();
-  kokoro.cancel();
+  if (e) e.cancel();
 });
 $("#dlHide").addEventListener("click", () => {
   download.hide();
@@ -552,8 +559,26 @@ $("#dlHide").addEventListener("click", () => {
 const countWords = t => t.split(/\s+/).filter(w => w && !/^<\w+>$/.test(w)).length;
 const MB = n => (n / 1048576).toFixed(0);
 
-/** Runs Kokoro and returns { url, segs, secs, took }. Status goes to the notice line and button. */
-async function runKokoro(text, voice, speed, { button = null } = {}) {
+/* What each connected model needs: its engine, a display name, the options sent to the
+   worker, and the browser caches that hold its files (for the size and Delete). */
+const RUNNERS = {
+  kokoro: {
+    engine: engines.kokoro,
+    clean: t => t.replace(/<\w+>/g, " "),
+    opts: (v, s) => ({ voice: v.id, speed: s.speed }),
+    caches: [{ name: "transformers-cache", match: "Kokoro-82M-v1.0-ONNX" }, { name: "kokoro-voices" }],
+  },
+  supertonic: {
+    engine: engines.supertonic,
+    clean: t => t,
+    opts: (v, s) => ({ voice: v.id, speed: s.speed, lang: s.lang, steps: s.steps, pause: s.pause }),
+    caches: [{ name: "zpeak-supertonic" }],
+  },
+};
+
+/** Runs a connected model and returns { url, segs, secs, took }. Status goes to the notice line and button. */
+async function runModel(id, text, opts, { button = null } = {}) {
+  const eng = RUNNERS[id].engine, name = MODELS[id].name;
   const n = $("#notice");
   const label = button && button.textContent;
   const setBtn = (t, level) => {
@@ -563,52 +588,66 @@ async function runKokoro(text, voice, speed, { button = null } = {}) {
     button.classList.add("is-busy");
     button.style.setProperty("--level", level);
   };
-  if (!kokoro.ready) {
+  if (!eng.ready) {
     n.hidden = false;
-    n.textContent = "Loading Kokoro-82M…";
-    download.open("Kokoro-82M");
-    kokoro.onProgress = (l, t) => {
+    n.textContent = `Loading ${name}…`;
+    download.open(name, eng);
+    eng.onProgress = (l, t, cached) => {
       if (t < 5 * 1048576) return; // skip the tiny config files before the model starts
+      if (cached && l < t) {
+        // Already saved in this browser: no download popup, just a short load.
+        download.close();
+        const pct = Math.min(99, Math.round((l / t) * 100));
+        setBtn(`Loading ${pct}%`, Math.max(.12, pct / 100));
+        n.textContent = `Loading ${name} from this browser…`;
+        return;
+      }
+      if (l >= t) {
+        setBtn("Preparing…", .95);
+        n.textContent = `${cached ? "" : "Downloaded. "}Preparing ${name} (this can take a few seconds)…`;
+        download.close();
+        return;
+      }
       const pct = Math.min(99, Math.round((l / t) * 100));
       setBtn(`Loading ${pct}%`, Math.max(.12, pct / 100));
-      n.textContent = `Downloading Kokoro-82M: ${MB(l)} of ${MB(t)} MB`;
+      n.textContent = `Downloading ${name}: ${MB(l)} of ${MB(t)} MB`;
       download.update(l, t);
     };
   }
-  setBtn(kokoro.ready ? "Generating 0%" : "Loading…", .12);
+  setBtn(eng.ready ? "Generating 0%" : "Loading…", .12);
   const t0 = performance.now();
 
-  /* Smooth progress. Kokoro only reports back when a whole sentence is finished, and the
-     first one includes a warm-up, so the real number jumps in big steps. Between steps we
-     estimate from this device's measured speed (chars per second, remembered between visits),
-     never going past 95% or backwards. Each finished sentence corrects the estimate. */
+  /* Smooth progress. The worker only reports back now and then (Kokoro: per sentence,
+     Supertonic: per quality step), and the first report includes a warm-up, so between
+     reports we estimate from this device's measured speed (chars per second, remembered
+     between visits), never going past 95% or backwards. Each report corrects the estimate. */
   const totalChars = text.replace(/\s+/g, "").length || 1;
-  const RATE_KEY = "zpeak.kokoro.charsPerSec";
+  const RATE_KEY = `zpeak.${id}.charsPerSec`;
   let rate = parseFloat(localStorage.getItem(RATE_KEY)) || 2;
   let genStart = null, done = 0, shown = 0;
-  const show = (p, count) => {
+  const show = p => {
     shown = Math.max(shown, Math.min(p, 1));
     const pct = Math.round(shown * 100);
     setBtn(`Generating ${pct}%`, Math.max(.12, shown));
     n.hidden = false;
-    n.textContent = count ? `Making speech on this device: ${pct}% (sentence ${count} done)` : `Making speech on this device: ${pct}%`;
+    n.textContent = `Making speech on this device: ${pct}%`;
   };
   const ticker = setInterval(() => {
-    if (!kokoro.ready) return;
+    if (!eng.ready) return;
     if (genStart === null) { genStart = performance.now(); download.close(); }
     const est = ((performance.now() - genStart) / 1000) * rate / totalChars;
     show(Math.min(.95, Math.max(done, est)));
   }, 200);
 
   try {
-    const res = await kokoro.generate(text, { voice, speed }, (count, progress) => {
+    const res = await eng.generate(text, opts, (count, progress) => {
       download.close();
       done = progress;
       if (genStart !== null) {
         const secs = (performance.now() - genStart) / 1000;
-        if (secs > 0.5) rate = (progress * totalChars) / secs;
+        if (secs > 0.5 && progress > 0) rate = (progress * totalChars) / secs;
       }
-      show(progress, count);
+      show(progress);
     });
     if (genStart !== null) {
       const secs = (performance.now() - genStart) / 1000;
@@ -634,23 +673,22 @@ async function runKokoro(text, voice, speed, { button = null } = {}) {
 
 /* ---------- downloaded model: show its size, let the user delete it ---------- */
 const storage = {
-  MODEL_KEY: "Kokoro-82M-v1.0-ONNX",
-  async entries() {
-    if (!("caches" in window)) return [];
+  async entries(id) {
+    if (!("caches" in window) || !RUNNERS[id]) return [];
     const out = [];
-    for (const name of ["transformers-cache", "kokoro-voices"]) {
-      if (!(await caches.has(name))) continue;
-      const cache = await caches.open(name);
+    for (const c of RUNNERS[id].caches) {
+      if (!(await caches.has(c.name))) continue;
+      const cache = await caches.open(c.name);
       for (const req of await cache.keys()) {
-        if (name === "transformers-cache" && !req.url.includes(this.MODEL_KEY)) continue;
+        if (c.match && !req.url.includes(c.match)) continue;
         out.push({ cache, req });
       }
     }
     return out;
   },
-  async size() {
+  async size(id) {
     let bytes = 0;
-    for (const { cache, req } of await this.entries()) {
+    for (const { cache, req } of await this.entries(id)) {
       const res = await cache.match(req);
       if (!res) continue;
       const len = parseInt(res.headers.get("content-length"), 10);
@@ -659,15 +697,17 @@ const storage = {
     return bytes;
   },
   async refresh() {
+    const id = state.model;
     try {
-      const bytes = await this.size();
+      const bytes = await this.size(id);
+      if (id !== state.model) return; // the model changed while measuring
       $("#storage").hidden = bytes === 0;
-      $("#storageText").textContent = `Kokoro saved in this browser · ${MB(bytes)} MB`;
+      $("#storageText").textContent = `${MODELS[id].name} saved in this browser · ${MB(bytes)} MB`;
     } catch { $("#storage").hidden = true; }
   },
-  async remove() {
-    kokoro.cancel();
-    for (const { cache, req } of await this.entries()) await cache.delete(req);
+  async remove(id) {
+    RUNNERS[id].engine.cancel();
+    for (const { cache, req } of await this.entries(id)) await cache.delete(req);
     await this.refresh();
   },
 };
@@ -685,10 +725,11 @@ $("#storageDel").addEventListener("click", async () => {
   b.classList.remove("confirm");
   b.textContent = "Delete";
   stopAudio();
-  await storage.remove();
+  const m = model();
+  await storage.remove(m.id);
   const n = $("#notice");
   n.hidden = false;
-  n.textContent = "Kokoro-82M was deleted from this browser. It will download again the next time you press Generate. Other browsers and devices keep their own copy.";
+  n.textContent = `${m.name} was deleted from this browser. It will download again the next time you press Generate. Other browsers and devices keep their own copy.`;
   toast("Model deleted from this browser.");
 });
 storage.refresh();
@@ -711,18 +752,19 @@ $("#generateBtn").addEventListener("click", async () => {
   setGenBusy(true);
   let src, segs = null;
 
-  if (m.id === "kokoro") {
+  const run = RUNNERS[m.id];
+  if (run) {
     try {
-      const r = await runKokoro(text.replace(/<\w+>/g, " "), v.id, state.settings.kokoro.speed, { button: btn });
+      const r = await runModel(m.id, run.clean(text), run.opts(v, state.settings[m.id]), { button: btn });
       src = r.url; segs = r.segs;
       n.hidden = false;
-      n.textContent = `Made on this device with Kokoro-82M · ${v.id} · ${r.secs.toFixed(1)} s of audio in ${r.took.toFixed(1)} s.`;
+      n.textContent = `Made on this device with ${m.name} · ${v.id} · ${r.secs.toFixed(1)} s of audio in ${r.took.toFixed(1)} s.`;
     } catch (err) {
       setGenBusy(false);
       n.hidden = false;
       n.textContent = err.cancelled
         ? "Download cancelled. Press Generate to start it again."
-        : `Kokoro couldn't run: ${err.message}. Check your internet connection for the first download, then try again.`;
+        : `${m.name} couldn't run: ${err.message}. Check your internet connection for the first download, then try again.`;
       return;
     }
   } else {
@@ -746,11 +788,16 @@ $("#generateBtn").addEventListener("click", async () => {
 $("#previewBtn").addEventListener("click", async () => {
   const m = model(), v = currentVoice(), b = $("#previewBtn");
   if (v.custom && v.url) return playSrc(v.url);
-  if (m.id === "kokoro") {
+  const run = RUNNERS[m.id];
+  if (run) {
+    if (genBusy) return download.show();
     b.disabled = true;
     try {
-      const r = await runKokoro(`Hi, I'm ${v.name}. This is how I sound.`, v.id, state.settings.kokoro.speed);
+      // The preview line is English, so Supertonic is told to read it as English.
+      const opts = { ...run.opts(v, state.settings[m.id]), lang: "en" };
+      const r = await runModel(m.id, `Hi, I'm ${v.name}. This is how I sound.`, opts);
       playSrc(r.url);
+      storage.refresh();
     } catch (err) {
       if (err.cancelled) { $("#notice").textContent = "Download cancelled."; }
       else toast(`Preview failed: ${err.message}`);
@@ -931,7 +978,7 @@ function renderAbout() {
     </div>`).join("") + `
     <div class="card">
       <h4>How it runs</h4>
-      <p>Zpeak is a static page with no server behind it. The first time you press Generate, your browser downloads the model from Hugging Face and keeps it for next time. After that, the speech is made on your laptop or phone, and your text never leaves it. Kokoro works today. Supertonic 3 and Pocket TTS play a reference clip until they are connected.</p>
+      <p>Zpeak is a static page with no server behind it. The first time you press Generate, your browser downloads the model from Hugging Face and keeps it for next time. After that, the speech is made on your laptop or phone, and your text never leaves it. Kokoro-82M and Supertonic 3 work today. Pocket TTS and MMS-TTS are not connected yet.</p>
     </div>`;
 }
 
