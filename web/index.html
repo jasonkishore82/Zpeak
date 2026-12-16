@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speakeasy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ LANDING ============ -->
+<section id="landing" class="landing" aria-label="Welcome">
+  <div class="landing-inner">
+    <div class="logo-slot" title="Logo: to be designed">
+      <span class="logo-mark" aria-hidden="true"></span>
+      <span class="logo-word">Speakeasy</span>
+    </div>
+
+    <div class="mic-wrap" aria-hidden="true">
+      <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+      <svg class="mic" viewBox="0 0 120 160" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="36" y="8" width="48" height="84" rx="24"/>
+        <path d="M36 40h14M36 56h14M36 72h14M70 40h14M70 56h14M70 72h14" stroke-width="3" opacity=".45"/>
+        <path d="M20 72c0 22 18 40 40 40s40-18 40-40"/>
+        <path d="M60 112v26"/>
+        <path d="M38 150h44"/>
+      </svg>
+    </div>
+
+    <h1 class="landing-title">Text to speech that runs on your own device.</h1>
+    <p class="landing-sub">Three open voice models. Nothing you type leaves your browser.</p>
+
+    <button id="enterStudio" class="btn btn-dark btn-lg">Enter Studio <span class="kbd">↵</span></button>
+
+    <ul class="landing-models mono">
+      <li>Kokoro-82M</li><li>Supertonic 3</li><li>Pocket TTS</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ STUDIO ============ -->
+<div id="studio" class="studio" hidden>
+
+  <header class="topbar">
+    <button class="brand" id="toLanding" title="Back to start">
+      <span class="logo-mark sm" aria-hidden="true"></span><span>Speakeasy</span>
+    </button>
+    <nav class="topnav mono" aria-label="Main">
+      <button data-view="tts" class="is-active">Studio</button>
+      <button data-view="compare">Compare</button>
+      <button data-view="about">About</button>
+    </nav>
+    <div class="device mono" id="deviceStatus" title="Where the models will run">
+      <span class="dot"></span><span id="deviceText">Checking device…</span>
+    </div>
+  </header>
+
+  <aside class="sidebar" aria-label="Sections">
+    <p class="side-label mono">Studio</p>
+    <button class="side-item is-active" data-view="tts">
+      <svg viewBox="0 0 20 20"><path d="M3 10h2M7 6v8M11 3v14M15 7v6M17 10h0"/></svg>Text to Speech
+    </button>
+    <button class="side-item" data-view="clone" id="sideClone">
+      <svg viewBox="0 0 20 20"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 10a6 6 0 0 0 12 0M10 16v2"/></svg>Voice Cloning
+      <span class="tag mono" id="cloneTag">Pocket</span>
+    </button>
+    <p class="side-label mono">Library</p>
+    <button class="side-item" data-view="compare">
+      <svg viewBox="0 0 20 20"><path d="M4 4v12M10 7v9M16 10v6"/></svg>Compare Models
+    </button>
+    <button class="side-item" data-view="history">
+      <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg>History
+      <span class="count mono" id="historyCount">0</span>
+    </button>
+    <div class="side-foot">
+      <button class="side-item" data-view="about">
+        <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.5v0"/></svg>About the models
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- TTS view -->
+    <section class="view" data-view="tts">
+      <div class="canvas">
+        <div class="canvas-head">
+          <h2>Text to Speech Playground</h2>
+          <span class="mono muted" id="modelBadge">Kokoro-82M</span>
+        </div>
+
+        <div id="script" class="script" contenteditable="plaintext-only" spellcheck="false"
+             data-placeholder="Type or paste what you want to hear…">Bring your attention to the crown of your head… Notice any sensations there. Slowly let your awareness travel down to your forehead, your eyes, your jaw.
+
+If you notice any tension, imagine it softening with each breath.</div>
+
+        <div class="player" id="player" hidden>
+          <button class="icon-btn dark" id="playBtn" aria-label="Play">
+            <svg viewBox="0 0 20 20" class="i-play"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg>
+            <svg viewBox="0 0 20 20" class="i-pause"><path d="M6 4v12M14 4v12"/></svg>
+          </button>
+          <canvas id="wave" class="wave" height="40"></canvas>
+          <span class="mono time" id="time">0:00</span>
+          <a class="icon-btn" id="download" download aria-label="Download">
+            <svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 17h12"/></svg>
+          </a>
+        </div>
+        <p class="notice mono" id="notice" hidden></p>
+
+        <div class="composer">
+          <div class="chips" id="chips"></div>
+          <div class="composer-right">
+            <span class="mono muted" id="charCount">0 chars</span>
+            <button class="btn btn-ghost mono" id="clearBtn">Clear</button>
+            <button class="btn btn-dark mono" id="generateBtn">Generate</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clone view -->
+    <section class="view" data-view="clone" hidden>
+      <div class="page">
+        <h2>Voice Cloning</h2>
+        <p class="lede">Make a voice from a short recording. Only <b>Pocket TTS</b> can do this; the other two models use preset voices.</p>
+
+        <div class="clone-grid">
+          <div class="card">
+            <p class="card-label mono">1 · Your sample</p>
+            <div class="rec" id="rec">
+              <button class="rec-btn" id="recBtn" aria-label="Record">
+                <svg viewBox="0 0 20 20"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 10a6 6 0 0 0 12 0M10 16v2"/></svg>
+              </button>
+              <div>
+                <p class="rec-state" id="recState">Record 5–10 seconds</p>
+                <p class="mono muted small" id="recTimer">0.0 s</p>
+              </div>
+            </div>
+            <div class="or mono">or</div>
+            <label class="upload">
+              <input type="file" id="uploadInput" accept="audio/*">
+              <span>Upload a .wav or .mp3</span>
+            </label>
+            <audio id="clonePreview" controls hidden></audio>
+          </div>
+
+          <div class="card">
+            <p class="card-label mono">2 · Name and consent</p>
+            <label class="field">
+              <span class="mono small muted">Voice name</span>
+              <input type="text" id="cloneName" placeholder="My voice" maxlength="32">
+            </label>
+            <label class="check">
+              <input type="checkbox" id="cloneConsent">
+              <span>This is my own voice, or I have the speaker's permission to clone it.</span>
+            </label>
+            <button class="btn btn-dark mono" id="cloneSave" disabled>Save voice</button>
+            <p class="mono muted small">Tips: a quiet room, one speaker, natural pace, no music.</p>
+          </div>
+        </div>
+
+        <h3 class="sub mono">Your cloned voices</h3>
+        <div id="cloneList" class="list empty">No cloned voices yet.</div>
+      </div>
+    </section>
+
+    <!-- Compare view -->
+    <section class="view" data-view="compare" hidden>
+      <div class="page">
+        <h2>Compare Models</h2>
+        <p class="lede">The same line, read by each model: <i>“Delegated my whole project to an AI agent. It delegated a little too well.”</i></p>
+        <div class="compare-grid" id="compareGrid"></div>
+      </div>
+    </section>
+
+    <!-- History view -->
+    <section class="view" data-view="history" hidden>
+      <div class="page">
+        <h2>History</h2>
+        <p class="lede">Clips made in this session. They are not saved when you close the tab.</p>
+        <div id="historyList" class="list empty">Nothing generated yet.</div>
+      </div>
+    </section>
+
+    <!-- About view -->
+    <section class="view" data-view="about" hidden>
+      <div class="page">
+        <h2>About the models</h2>
+        <div class="about-grid" id="aboutGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Right panel -->
+  <aside class="panel" aria-label="Voice and settings">
+    <p class="panel-label mono">Selected voice</p>
+    <div class="card voice-card">
+      <div class="voice-row">
+        <div class="avatar" id="voiceAvatar">AH</div>
+        <div class="voice-meta">
+          <p class="voice-name" id="voiceName">Heart</p>
+          <p class="voice-desc" id="voiceDesc">American English · Female</p>
+        </div>
+        <button class="icon-btn" id="previewBtn" aria-label="Preview voice" title="Preview">
+          <svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+      <div class="voice-actions">
+        <button class="btn btn-line mono" id="changeVoiceBtn">Change voice</button>
+        <button class="btn btn-line mono" id="cloneVoiceBtn">Clone a voice</button>
+      </div>
+    </div>
+
+    <div class="card tips">
+      <p class="tips-title" id="tipTitle">Tips</p>
+      <p class="tips-body" id="tipBody"></p>
+      <div class="dots" id="tipDots"></div>
+    </div>
+
+    <div class="settings-head">
+      <p class="panel-label mono">Voice settings</p>
+      <button class="mono reset" id="resetBtn">Reset</button>
+    </div>
+    <div id="settings" class="settings"></div>
+
+    <div class="model-pick">
+      <p class="panel-label mono">AI model</p>
+      <button class="card model-btn" id="modelBtn" aria-haspopup="listbox" aria-expanded="false">
+        <span class="model-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><path d="M3 10h1M6 7v6M9 4v12M12 7v6M15 9v2M17 10h0"/></svg>
+        </span>
+        <span class="model-txt">
+          <span class="model-name"><span id="modelName">Kokoro-82M</span> <span class="ver mono" id="modelVer">v1.0</span></span>
+          <span class="model-line" id="modelLine">Most natural voice on a CPU</span>
+        </span>
+        <svg class="chev" viewBox="0 0 20 20"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>
+      </button>
+      <div class="model-menu card" id="modelMenu" role="listbox" hidden></div>
+    </div>
+  </aside>
+</div>
+
+<!-- Voice picker -->
+<div class="sheet-backdrop" id="voiceSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <h3 id="sheetTitle">Choose a voice</h3>
+      <button class="icon-btn" id="sheetClose" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
+    </div>
+    <div class="sheet-tools">
+      <input type="search" id="voiceSearch" placeholder="Search voices">
+      <div class="seg mono" id="genderSeg">
+        <button data-g="all" class="is-active">All</button><button data-g="Female">Female</button><button data-g="Male">Male</button>
+      </div>
+    </div>
+    <div class="voice-list" id="voiceList"></div>
+  </div>
+</div>
+
+<div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
