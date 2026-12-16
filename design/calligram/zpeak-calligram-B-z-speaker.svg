@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 360">
+<defs><path id="b0" d="M251.9 132.5A62 62 0 0 1 251.9 227.5"/><path id="b1" d="M290.4 86.5A122 122 0 0 1 290.4 273.5"/><path id="b2" d="M329.0 40.6A182 182 0 0 1 329.0 319.4"/>
+<mask id="m"><rect width="440" height="360" fill="#fff"/><text x="70" y="182" text-anchor="middle" dominant-baseline="central" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-weight="900" font-size="128" fill="#000">Z</text></mask></defs>
+<path d="M28 108h88l106-80q18-12 18 10v284q0 22-18 10l-106-80H28q-14 0-14-14V122q0-14 14-14z" fill="#16161a" mask="url(#m)"/>
+<g font-family="Inter, 'Segoe UI', Arial, sans-serif" font-weight="900"><text dy="11" font-size="30" fill="#16161a"><textPath href="#b0" startOffset="5%" textLength="97" lengthAdjust="spacing">peak</textPath></text><text dy="11" font-size="30" fill="#f2c14e"><textPath href="#b1" startOffset="5%" textLength="192" lengthAdjust="spacing">peak·peak</textPath></text><text dy="11" font-size="30" fill="#16161a"><textPath href="#b2" startOffset="5%" textLength="286" lengthAdjust="spacing">peak·peak·peak</textPath></text></g>
+</svg>

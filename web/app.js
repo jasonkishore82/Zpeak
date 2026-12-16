@@ -1,4 +1,4 @@
-/* Speakeasy UI. The engines are not connected yet: Generate plays each model's
+/* Zpeak UI. The engines are not connected yet: Generate plays each model's
    reference clip so the whole flow (player, waveform, word highlight, history) can be tried. */
 
 const $ = (s, el = document) => el.querySelector(s);

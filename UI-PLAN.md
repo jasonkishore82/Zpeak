@@ -1,6 +1,6 @@
-# Speakeasy: UI plan
+# Zpeak: UI plan
 
-The app is called **Speakeasy**: you speak, and it stays in the room. "Voice Lab" is only the project folder name.
+The app is called **Zpeak**. "Voice Lab" is only the project folder name. Logo: the "zpeak" word shaped into a speaker with sound waves (`web/assets/zpeak-logo-*.png`; original in `design/logos/`).
 
 The order we agreed: **build and finalise the UI first, then discuss how the models run** in the browser.
 
@@ -19,7 +19,7 @@ A static web app that can be deployed to GitHub Pages. Each visitor runs the tex
 
 What we take from it:
 
-| Area | Reference | Speakeasy version |
+| Area | Reference | Zpeak version |
 |---|---|---|
 | Top bar | Logo, HOME / ABOUT / HOW IT WORKS / COMPARE, credits ring, New project | Logo, Studio / Compare / About, "Runs on this device" status (WebGPU or CPU) |
 | Left sidebar | Workspace, Home, product list, personalisation list | Text to Speech, Voice Cloning, Compare Models, History; About at the bottom |
@@ -54,8 +54,8 @@ Check these ranges against each library when we wire up the engines.
 
 - [x] Landing page with the mic and Enter Studio
 - [x] Studio UI (TTS, Clone, Compare, History)
-- [x] Name: Speakeasy
-- [ ] Logo design (idea: a small door or keyhole made from sound bars)
+- [x] Name: Zpeak
+- [x] Logo: user-supplied "zpeak" speaker wordmark (a vector SVG version is still to do)
 - [ ] Finalise the UI with the user
 - [ ] Discuss and wire up running the models in the browser (Kokoro through kokoro-js; Supertonic through onnxruntime-web; Pocket TTS needs converting)
 - [ ] Deploy to GitHub Pages
