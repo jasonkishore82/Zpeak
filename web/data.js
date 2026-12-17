@@ -133,3 +133,25 @@ const MODELS = {
 };
 
 const COMPARE_LINE = "The train to Edinburgh leaves from platform four at twenty past nine.";
+
+/* Sound effects: its own tab, not a voice model, so it is kept out of MODELS. */
+const SFX_MODEL = {
+  id: "sfx",
+  name: "Stable Audio 3 SFX",
+  version: "Small · 4-bit",
+  line: "Sound effects from a description · 44.1 kHz stereo",
+  params: "0.6B",
+  download: "≈ 490 MB",
+  rate: "44.1 kHz stereo",
+  license: "Stability AI Community License",
+  voicesLabel: "No voices: describe any sound",
+  about: "Stability AI's small sound-effects model, running in your browser through ONNX Runtime Web in a 4-bit build. Describe a sound and it makes up to 10 seconds of stereo audio. It is the largest download here, about 490 MB, and a short clip takes under a minute on a laptop CPU. Free for personal use and for businesses under US$1M a year; commercial use needs a free registration with Stability AI. Powered by Stability AI.",
+};
+const SFX_EXAMPLES = [
+  ["Door", "A heavy wooden door slams shut in a stone hallway"],
+  ["Rain", "Soft rain tapping on a window, steady and calm"],
+  ["Footsteps", "Footsteps on wet gravel, slow walking pace"],
+  ["Laser", "Futuristic laser blast, sharp energy pulse, arcade style"],
+  ["Thunder", "A distant rumble of thunder rolling across hills"],
+  ["Coin", "Bright 8-bit coin pickup sound, short and cheerful"],
+];

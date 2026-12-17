@@ -1,5 +1,6 @@
 /* Zpeak UI. Kokoro-82M (kokoro-worker.js), Supertonic 3 (supertonic-worker.js) and Pocket TTS
-   (pocket-worker.js, with voice cloning) run for real in the browser. MMS-TTS is not connected yet. */
+   (pocket-worker.js, with voice cloning) run for real in the browser, and so does Stable Audio 3
+   Small SFX (sfx-worker.js) on the Sound FX tab. MMS-TTS is not connected yet. */
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -73,6 +74,7 @@ function showView(name) {
   if (name === "history") renderHistory();
   if (name === "about") renderAbout();
   if (name === "models") renderModels();
+  if (name === "sfx") renderSfx();
   if (name === "clone") renderClone();
   if (name !== "tts") stopAudio();
 }
@@ -474,6 +476,7 @@ const engines = {
   kokoro: makeEngine("kokoro-worker.js"),
   supertonic: makeEngine("supertonic-worker.js"),
   pocket: makeEngine("pocket-worker.js"),
+  sfx: makeEngine("sfx-worker.js"),
 };
 
 function encodeWav(samples, rate) {
@@ -552,6 +555,8 @@ const RUNNERS = {
     opts: (v, s) => ({ voice: v.id, temp: s.temp, clip: v.custom ? v.pcm : null }),
     caches: [{ name: "zpeak-pocket" }],
   },
+  // Sound effects (its own tab). Listed here for the Models tab's size and Delete.
+  sfx: { engine: engines.sfx, caches: [{ name: "zpeak-sfx" }] },
 };
 
 /** Runs a connected model and returns { url, segs, secs, took }. Status goes to the notice line and button. */
@@ -952,7 +957,7 @@ const sizeText = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Ma
 let modelsRender = 0;
 async function renderModels() {
   const mine = ++modelsRender;
-  const rows = await Promise.all(Object.values(MODELS).map(async m => {
+  const rows = await Promise.all([...Object.values(MODELS), SFX_MODEL].map(async m => {
     let bytes = 0;
     if (RUNNERS[m.id]) { try { bytes = await storage.size(m.id); } catch {} }
     return { m, bytes };
@@ -987,12 +992,15 @@ async function renderModels() {
     row.innerHTML = `
       <div class="grow"><p class="t">${m.name} <span class="ver">${m.version}</span></p><p class="m">${meta}</p></div>
       ${status}
-      ${RUNNERS[m.id] ? `<button class="btn btn-line use">${state.model === m.id ? "In use" : "Use"}</button>` : ""}
+      ${RUNNERS[m.id] ? `<button class="btn btn-line use">${m.id === "sfx" ? "Open" : state.model === m.id ? "In use" : "Use"}</button>` : ""}
       ${bytes ? `<button class="btn btn-line del" title="Remove it from this browser. Other browsers and devices keep their own copy.">Delete</button>` : ""}`;
     const use = $(".use", row);
     if (use) {
       use.disabled = state.model === m.id;
-      use.addEventListener("click", () => { setModel(m.id); showView("tts"); });
+      use.addEventListener("click", () => {
+        if (m.id === "sfx") return showView("sfx");
+        setModel(m.id); showView("tts");
+      });
     }
     const del = $(".del", row);
     if (del) {
@@ -1016,9 +1024,128 @@ async function renderModels() {
   }
 }
 
+/* ---------- sound effects ---------- */
+const sfx = { clips: [], busy: false, stopped: false };
+
+function encodeWavStereo(left, right, rate) {
+  const n = left.length, buf = new ArrayBuffer(44 + n * 4), v = new DataView(buf);
+  const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); str(8, "WAVE");
+  str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) {
+    v.setInt16(44 + i * 4, Math.max(-1, Math.min(1, left[i])) * 32767, true);
+    v.setInt16(46 + i * 4, Math.max(-1, Math.min(1, right[i])) * 32767, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+function renderSfx() {
+  const box = $("#sfxExamples");
+  if (!box.childElementCount) {
+    for (const [label, text] of SFX_EXAMPLES) {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.textContent = label;
+      b.title = text;
+      b.addEventListener("click", () => { $("#sfxPrompt").value = text; $("#sfxPrompt").focus(); });
+      box.appendChild(b);
+    }
+  }
+  const list = $("#sfxList");
+  list.classList.toggle("empty", !sfx.clips.length);
+  if (!sfx.clips.length) { list.textContent = "Nothing made yet. Sounds are kept until you close the tab."; return; }
+  list.innerHTML = "";
+  for (const c of sfx.clips) {
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `
+      <button class="icon-btn sfx-play" aria-label="Play"><svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg></button>
+      <div class="grow"><p class="t">${escapeHtml(c.text)}</p><p class="m">${c.secs} s · made in ${Math.round(c.took)} s</p></div>
+      <a class="icon-btn" href="${c.url}" download="zpeak-sfx-${c.n}.wav" aria-label="Download WAV" title="Download WAV">
+        <svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 17h12"/></svg></a>`;
+    const pb = $(".sfx-play", row);
+    pb.addEventListener("click", () => {
+      if (activeBtn === pb && !audio.paused) return stopAudio();
+      playSrc(c.url, { btn: pb });
+    });
+    list.appendChild(row);
+  }
+}
+
+$("#sfxLen").addEventListener("input", e => {
+  $("#sfxLenVal").textContent = e.target.value + " s";
+  e.target.style.setProperty("--p", ((e.target.value - 1) / 9) * 100 + "%");
+});
+$("#sfxLen").dispatchEvent(new Event("input"));
+$("#sfxPrompt").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); $("#sfxGen").click(); }
+});
+$("#sfxStop").addEventListener("click", () => {
+  sfx.stopped = true;
+  download.close();
+  engines.sfx.cancel();
+});
+
+$("#sfxGen").addEventListener("click", async () => {
+  const text = $("#sfxPrompt").value.trim(), btn = $("#sfxGen"), n = $("#sfxNotice");
+  if (sfx.busy) { download.show(); return; }
+  if (!text) { $("#sfxPrompt").focus(); toast("Describe the sound first."); return; }
+  const secs = Number($("#sfxLen").value), eng = engines.sfx;
+  stopAudio();
+  sfx.busy = true; sfx.stopped = false;
+  $("#sfxStop").hidden = false;
+  const setBtn = (t, level) => {
+    btn.textContent = t;
+    if (level === undefined) return btn.classList.remove("is-busy");
+    btn.classList.add("is-busy");
+    btn.style.setProperty("--level", level);
+  };
+  const say = t => { n.hidden = false; n.textContent = t; };
+  if (!eng.ready) {
+    say(`Loading ${SFX_MODEL.name}…`);
+    download.open(SFX_MODEL.name, eng);
+    eng.onProgress = (l, t, cached) => {
+      const pct = Math.min(99, Math.round((l / t) * 100));
+      if (cached) { download.close(); setBtn(`Loading ${pct}%`, Math.max(.12, pct / 100)); say(`Loading ${SFX_MODEL.name} from this browser…`); return; }
+      if (l >= t) { download.close(); setBtn("Preparing…", .95); say(`Preparing ${SFX_MODEL.name} (this can take half a minute)…`); return; }
+      setBtn(`Loading ${pct}%`, Math.max(.12, pct / 100));
+      say(`Downloading ${SFX_MODEL.name}: ${MB(l)} of ${MB(t)} MB`);
+      download.update(l, t);
+    };
+  }
+  setBtn(eng.ready ? "Generating 0%" : "Loading…", .12);
+  try {
+    const res = await eng.generate(text, { seconds: secs }, (count, progress) => {
+      download.close();
+      const pct = Math.round(progress * 100);
+      setBtn(`Generating ${pct}%`, Math.max(.12, progress));
+      say(`Making the sound on this device: ${pct}%`);
+    });
+    const url = URL.createObjectURL(encodeWavStereo(res.left, res.right, res.rate));
+    const clip = { n: sfx.clips.length + 1, text, secs, took: res.took, url };
+    sfx.clips.unshift(clip);
+    n.hidden = true;
+    renderSfx();
+    storage.refresh();
+    const pb = $("#sfxList .sfx-play");
+    playSrc(url, { btn: pb });
+  } catch (err) {
+    say(sfx.stopped ? "Stopped."
+      : err.cancelled ? "Download cancelled. Press Generate to start it again."
+      : `${SFX_MODEL.name} couldn't run: ${err.message}. Check your internet connection for the first download, then try again.`);
+  } finally {
+    sfx.busy = false;
+    $("#sfxStop").hidden = true;
+    download.close();
+    setBtn("Generate");
+  }
+});
+
 /* ---------- about ---------- */
 function renderAbout() {
-  $("#aboutGrid").innerHTML = Object.values(MODELS).map(m => `
+  $("#aboutGrid").innerHTML = [...Object.values(MODELS), SFX_MODEL].map(m => `
     <div class="card">
       <h4>${m.name} <span class="ver">${m.version}</span></h4>
       <p class="line">${m.line}</p>

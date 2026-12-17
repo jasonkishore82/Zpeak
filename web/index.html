@@ -64,6 +64,9 @@
       <button data-view="clone" id="sideClone" title="Make a Pocket TTS voice from your own recording">
         <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 10a6 6 0 0 0 12 0M10 16v2"/></svg><span>Clone</span>
       </button>
+      <button data-view="sfx" title="Make sound effects from a description">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z"/><path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10"/></svg><span>Sound FX</span>
+      </button>
       <button data-view="compare">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v12M10 7v9M16 10v6"/></svg><span>Compare</span>
       </button>
@@ -220,6 +223,39 @@ Try another voice or speed, then press Generate again to hear the difference.</d
 
         <h2 class="sub">Your cloned voices</h2>
         <div id="cloneList" class="list empty">No cloned voices yet.</div>
+      </div>
+    </section>
+
+    <!-- Sound effects view -->
+    <section class="view" data-view="sfx" hidden>
+      <div class="page">
+        <h1 class="view-title">Sound effects</h1>
+        <p class="lede">Describe a sound and Zpeak makes it on this device. A short clip takes under a minute on a laptop.</p>
+
+        <div class="card sfx-card">
+          <label class="field">
+            <span class="field-label">Describe the sound</span>
+            <textarea id="sfxPrompt" rows="3" maxlength="600" placeholder="A heavy wooden door slams shut in a stone hallway"></textarea>
+          </label>
+          <div class="chips" id="sfxExamples"></div>
+          <div class="sfx-row">
+            <label class="field sfx-len">
+              <span class="field-label">Length <b id="sfxLenVal">3 s</b></span>
+              <input type="range" id="sfxLen" min="1" max="10" step="1" value="3">
+            </label>
+            <div class="composer-right">
+              <button class="btn btn-line btn-stop" id="sfxStop" hidden>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/></svg>Stop
+              </button>
+              <button class="btn btn-primary btn-gen" id="sfxGen">Generate</button>
+            </div>
+          </div>
+          <p class="notice" id="sfxNotice" role="status" hidden></p>
+        </div>
+
+        <h2 class="sub">Your sounds</h2>
+        <div id="sfxList" class="list empty">Nothing made yet. Sounds are kept until you close the tab.</div>
+        <p class="muted small sfx-credit">Powered by Stability AI. Stable Audio 3 Small SFX, Stability AI Community License; text encoder under the Gemma Terms of Use.</p>
       </div>
     </section>
 
