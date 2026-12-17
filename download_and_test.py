@@ -15,7 +15,7 @@ os.environ.setdefault("HF_HOME", str(MODELS / "huggingface"))  # keep every down
 import numpy as np
 import soundfile as sf
 
-TEXT = "Delegated my whole project to an AI agent. It delegated a little too well."
+TEXT = "The train to Edinburgh leaves from platform four at twenty past nine."
 
 
 def out(name):

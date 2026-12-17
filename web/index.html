@@ -23,14 +23,12 @@
 <section id="landing" class="landing" aria-label="Welcome">
   <header class="l-nav">
     <span class="l-brand"><img src="assets/zpeak-z.png" alt="" class="brand-logo" width="128" height="128"><span>Zpeak</span></span>
-    <span class="l-nav-note">Free · No sign-up · Open models</span>
   </header>
 
   <div class="l-hero">
     <div class="l-copy">
-      <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Runs entirely in your browser</p>
-      <h1 class="l-title">Turn any text into natural speech, <span class="u">right on your device.</span></h1>
-      <p class="l-sub">Type or paste something, pick a voice and press Generate. The voice is made on your own laptop or phone, so your words are never uploaded.</p>
+      <h1 class="l-title">Text to speech that stays on your device.</h1>
+      <p class="l-sub">Paste some text, pick a voice and press Generate. Listen in the browser or save it as a WAV. It's free and there's nothing to sign up for.</p>
       <div class="l-cta">
         <button id="enterStudio" class="btn btn-primary btn-lg">Open the Studio
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
@@ -38,21 +36,16 @@
         <span class="l-hint">or press <kbd>Enter</kbd></span>
       </div>
     </div>
-    <div class="l-art" aria-hidden="false">
+    <div class="l-art">
       <h2 class="logo-hero"><img src="assets/zpeak-logo-black.png" alt="Zpeak" width="1000" height="544"></h2>
     </div>
   </div>
 
-  <ol class="l-steps" aria-label="How it works">
-    <li><span class="step-n">1</span><div><b>Write</b><p>Type or paste up to a few paragraphs.</p></div></li>
-    <li><span class="step-n">2</span><div><b>Choose a voice</b><p>Three models, dozens of voices, or clone your own.</p></div></li>
-    <li><span class="step-n">3</span><div><b>Listen and download</b><p>Follow along word by word, then save a WAV.</p></div></li>
-  </ol>
 
   <ul class="l-models" aria-label="Models">
-    <li><span class="live-dot" aria-hidden="true"></span><b>Kokoro-82M</b><span>Most natural on a CPU</span></li>
-    <li><span class="live-dot" aria-hidden="true"></span><b>Supertonic 3</b><span>Fast, 31 languages</span></li>
-    <li><span class="live-dot" aria-hidden="true"></span><b>Pocket TTS</b><span>Clone a voice from 10 s</span></li>
+    <li><b>Kokoro-82M</b><span>28 English voices</span></li>
+    <li><b>Supertonic 3</b><span>31 languages</span></li>
+    <li><b>Pocket TTS</b><span>Clone a voice from 10 s</span></li>
     <li class="soon-item"><b>MMS-TTS</b><span>Coming soon</span></li>
   </ul>
 </section>
@@ -95,18 +88,15 @@
 
         <div class="editor">
           <div class="editor-head">
-            <div>
-              <h1 class="view-title">Text to speech</h1>
-              <p class="view-sub">Reading with <b id="modelBadge">Kokoro-82M</b></p>
-            </div>
-            <span class="count-pill" id="charCount">0 chars</span>
+            <h1 class="view-title">Text to speech</h1>
+            <span class="char-count" id="charCount">0 characters</span>
           </div>
 
           <div class="script-wrap">
             <div id="script" class="script" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Text to read aloud"
-                 data-placeholder="Type or paste what you want to hear…">Paste a paragraph here and press Generate. Zpeak reads it aloud with a voice model that runs on this device, so nothing you write is uploaded.
+                 data-placeholder="Type or paste what you want to hear…">The library opens at nine on weekdays and closes at four on Saturdays. Books can be returned through the slot by the front door at any time.
 
-Try changing the voice or the speed, then generate again to compare.</div>
+Try another voice or speed, then press Generate again to hear the difference.</div>
           </div>
 
           <div class="player" id="player" hidden>
@@ -126,41 +116,37 @@ Try changing the voice or the speed, then generate again to compare.</div>
             <div class="chips" id="chips"></div>
             <div class="composer-right">
               <button class="btn btn-ghost" id="clearBtn">Clear</button>
+              <button class="btn btn-line btn-stop" id="stopBtn" hidden>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/></svg>Stop
+              </button>
               <button class="btn btn-primary btn-gen" id="generateBtn">Generate</button>
             </div>
           </div>
-          <p class="shortcut">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to generate</p>
         </div>
 
         <!-- Settings panel -->
         <aside class="panel" aria-label="Model, voice and settings">
 
           <section class="p-sec model-pick">
-            <h2 class="p-label"><span class="p-n">1</span>Model</h2>
+            <h2 class="p-label">Model</h2>
             <div class="model-drop">
             <button class="model-btn" id="modelBtn" aria-haspopup="listbox" aria-expanded="false">
               <span class="model-ico" aria-hidden="true">
                 <svg viewBox="0 0 20 20"><path d="M3 10h1M6 7v6M9 4v12M12 7v6M15 9v2M17 10h0"/></svg>
               </span>
               <span class="model-txt">
-                <span class="model-name"><span id="modelName">Kokoro-82M</span> <span class="ver" id="modelVer">v1.0</span></span>
-                <span class="model-line" id="modelLine">Most natural voice on a CPU</span>
+                <span class="model-name" id="modelName">Kokoro-82M</span>
               </span>
               <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>
             </button>
             <div class="model-menu" id="modelMenu" role="listbox" hidden></div>
             </div>
-            <div class="storage" id="storage" hidden>
-              <span id="storageText">Saved on this device</span>
-              <button id="storageDel" title="Remove the downloaded model from this browser. Other browsers and devices keep their own copy.">Delete</button>
-            </div>
           </section>
 
           <section class="p-sec">
-            <h2 class="p-label"><span class="p-n">2</span>Voice</h2>
+            <h2 class="p-label">Voice</h2>
             <div class="voice-card">
               <div class="voice-row">
-                <div class="avatar" id="voiceAvatar">AH</div>
                 <div class="voice-meta">
                   <p class="voice-name" id="voiceName">Heart</p>
                   <p class="voice-desc" id="voiceDesc">American English · Female</p>
@@ -178,19 +164,10 @@ Try changing the voice or the speed, then generate again to compare.</div>
 
           <section class="p-sec">
             <div class="settings-head">
-              <h2 class="p-label"><span class="p-n">3</span>Settings</h2>
+              <h2 class="p-label">Settings</h2>
               <button class="reset" id="resetBtn">Reset</button>
             </div>
             <div id="settings" class="settings"></div>
-          </section>
-
-          <section class="tips" aria-live="polite">
-            <svg viewBox="0 0 20 20" aria-hidden="true" class="tips-ico"><path d="M7.5 15h5M8 17.5h4M10 2.5a5 5 0 0 0-3 9c.6.5 1 1.2 1 2V14h4v-.5c0-.8.4-1.5 1-2a5 5 0 0 0-3-9z"/></svg>
-            <div class="tips-txt">
-              <p class="tips-title" id="tipTitle">Tips</p>
-              <p class="tips-body" id="tipBody"></p>
-              <div class="dots" id="tipDots"></div>
-            </div>
           </section>
         </aside>
       </div>
@@ -247,7 +224,7 @@ Try changing the voice or the speed, then generate again to compare.</div>
     <section class="view" data-view="compare" hidden>
       <div class="page page-wide">
         <h1 class="view-title">Compare models</h1>
-        <p class="lede">The same line, read by each model: <i>“Delegated my whole project to an AI agent. It delegated a little too well.”</i></p>
+        <p class="lede">The same line, read by each model: <i>“The train to Edinburgh leaves from platform four at twenty past nine.”</i></p>
         <div class="compare-grid" id="compareGrid"></div>
       </div>
     </section>
@@ -264,7 +241,7 @@ Try changing the voice or the speed, then generate again to compare.</div>
     <!-- About view -->
     <section class="view" data-view="about" hidden>
       <div class="page">
-        <h1 class="view-title">About the models</h1>
+        <h1 class="view-title">About</h1>
         <div class="about-grid" id="aboutGrid"></div>
       </div>
     </section>

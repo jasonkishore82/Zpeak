@@ -54,11 +54,6 @@ const MODELS = {
       { key: "speed", label: "Speed", min: 0.5, max: 2, step: 0.05, value: 1, lo: "Slower", hi: "Faster", fmt: v => v.toFixed(2) + "×" },
     ],
     tags: [],
-    tips: [
-      ["Punctuation sets the pace", "Commas give short pauses and full stops give longer ones. An ellipsis (…) makes a soft, trailing pause."],
-      ["American or British", "Voice IDs starting with a are American English and b are British English. Pick one that matches your spelling and accent."],
-      ["Spell out tricky words", "If a name is said wrongly, write it the way it sounds, for example “Kee-ah” for “Kia”."],
-    ],
     about: "A small, high-quality model by hexgrad, running in your browser through kokoro-js. The browser version has 28 English voices (American and British). The first run downloads about 90 MB, which the browser keeps for next time.",
   },
 
@@ -87,11 +82,6 @@ const MODELS = {
       { key: "pause", label: "Pause", min: 0, max: 1, step: 0.05, value: 0.3, lo: "Tight", hi: "Spacious", fmt: v => v.toFixed(2) + " s" },
     ],
     tags: ["laugh", "breath", "sigh"],
-    tips: [
-      ["Add expression tags", "Put <laugh>, <breath> or <sigh> where you want them. Use the chips under the script to insert one at the cursor."],
-      ["More steps, cleaner audio", "Quality steps trade speed for clarity. The default is 8. Use 4–5 for quick drafts and 12–16 for final clips."],
-      ["Set the language", "Every voice can speak all 31 languages. Choose the language that matches your text for the right pronunciation."],
-    ],
     about: "An on-device model by Supertone, running in your browser through ONNX Runtime Web. It has 10 voices that each speak 31 languages, and it supports expression tags. The first run downloads about 380 MB, so it suits a laptop better than a phone.",
   },
 
@@ -117,11 +107,6 @@ const MODELS = {
       { key: "temp", label: "Temperature", min: 0.1, max: 1.5, step: 0.05, value: 0.7, lo: "Steady", hi: "Varied", fmt: v => v.toFixed(2) },
     ],
     tags: [],
-    tips: [
-      ["Clone from a clean clip", "Use 5–10 seconds of one person speaking, with no music or echo. A headset mic works better than a laptop mic."],
-      ["Temperature changes the delivery", "Lower values sound steady and even. Higher values add variety, but can drift."],
-      ["Ask before you clone", "Only clone your own voice, or a voice you have clear permission to use."],
-    ],
     about: "A lightweight model by Kyutai, running in your browser through ONNX Runtime Web. It has 8 English voices and can copy a voice from 5–10 seconds of audio, which never leaves your device. The first run downloads about 200 MB.",
   },
 
@@ -143,9 +128,8 @@ const MODELS = {
     defaultVoice: null,
     settings: [],
     tags: [],
-    tips: [["Coming soon", "MMS-TTS will add speech for over 1,100 languages, including many that other models don't cover."]],
     about: "Meta's Massively Multilingual Speech project. Each language has its own small VITS model, so you download only the languages you use. The voice quality is plainer than Kokoro's, but no other open model covers as many languages. Its licence doesn't allow commercial use.",
   },
 };
 
-const COMPARE_LINE = "Delegated my whole project to an AI agent. It delegated a little too well.";
+const COMPARE_LINE = "The train to Edinburgh leaves from platform four at twenty past nine.";

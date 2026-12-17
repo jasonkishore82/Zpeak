@@ -10,7 +10,6 @@ const state = {
   settings: {},     // model id -> { key: value }
   clones: [],       // cloned voices (Pocket TTS)
   history: [],
-  tip: 0,
 };
 for (const m of Object.values(MODELS)) {
   state.voice[m.id] = m.defaultVoice;
@@ -55,7 +54,7 @@ document.addEventListener("keydown", e => {
 (function showDevice() {
   // Kokoro runs on the CPU (WebAssembly). With cross-origin isolation (coi.js) it can use several cores.
   const multi = window.crossOriginIsolated;
-  $("#deviceText").textContent = multi ? "Runs on this device · multi-core" : "Runs on this device";
+  $("#deviceText").textContent = "Runs on this device";
   $("#deviceStatus").title = multi
     ? "Speech is made in your browser using several CPU cores. Your text is not sent anywhere."
     : "Speech is made in your browser on one CPU core. Your text is not sent anywhere.";
@@ -81,33 +80,19 @@ $$("button[data-view]").forEach(b => b.addEventListener("click", () => showView(
 /* ---------- render ---------- */
 function renderAll() {
   const m = model();
-  $("#modelBadge").textContent = m.name;
   $("#modelName").textContent = m.name;
-  $("#modelVer").textContent = m.version;
-  $("#modelLine").textContent = m.line;
   $("#cloneVoiceBtn").disabled = !m.clone;
   $("#cloneVoiceBtn").title = m.clone ? "Make a voice from your own recording" : `${m.name} can't clone voices. Pocket TTS can.`;
   renderVoiceCard();
   renderChips();
   renderSettings();
-  renderTips();
   updateCount();
-}
-
-function initials(v) {
-  return v.custom ? v.name.slice(0, 2).toUpperCase() : v.id.replace(/^[a-z]{2}_/, "").slice(0, 2).toUpperCase();
-}
-function avatarClass(v) {
-  return v.custom ? "avatar c" : v.gender === "Female" ? "avatar f" : "avatar";
 }
 
 function renderVoiceCard() {
   const m = model(), v = currentVoice();
-  const av = $("#voiceAvatar");
-  av.className = avatarClass(v);
-  av.textContent = initials(v);
   $("#voiceName").textContent = v.name;
-  $("#voiceDesc").textContent = v.custom ? "Cloned voice · Pocket TTS" : `${v.lang} · ${v.gender} · ${v.id}`;
+  $("#voiceDesc").textContent = v.custom ? "Cloned voice · Pocket TTS" : `${v.lang} · ${v.gender}`;
   const canPreview = !!RUNNERS[m.id] || v.id === m.sampleVoice || v.custom;
   $("#previewBtn").disabled = !canPreview;
   $("#previewBtn").title = canPreview ? "Preview" : "Preview will work once the engine is connected";
@@ -116,10 +101,7 @@ function renderVoiceCard() {
 function renderChips() {
   const m = model(), box = $("#chips");
   box.innerHTML = "";
-  if (!m.tags.length) {
-    box.innerHTML = `<span class="hint">${m.name} reads plain text. Use punctuation for pauses.</span>`;
-    return;
-  }
+  if (!m.tags.length) return;
   for (const t of m.tags) {
     const b = document.createElement("button");
     b.className = "chip";
@@ -184,27 +166,6 @@ $("#resetBtn").addEventListener("click", () => {
   renderSettings();
 });
 
-function renderTips() {
-  const tips = model().tips;
-  state.tip = Math.min(state.tip, tips.length - 1);
-  $("#tipTitle").textContent = tips[state.tip][0];
-  $("#tipBody").textContent = tips[state.tip][1];
-  const dots = $("#tipDots");
-  dots.innerHTML = "";
-  tips.forEach((_, i) => {
-    const d = document.createElement("button");
-    d.className = i === state.tip ? "is-active" : "";
-    d.setAttribute("aria-label", `Tip ${i + 1}`);
-    d.addEventListener("click", () => { state.tip = i; renderTips(); });
-    dots.appendChild(d);
-  });
-}
-setInterval(() => {
-  if ($("#studio").hidden || document.hidden) return;
-  state.tip = (state.tip + 1) % model().tips.length;
-  renderTips();
-}, 9000);
-
 /* ---------- model menu ---------- */
 function renderModelMenu() {
   const menu = $("#modelMenu");
@@ -229,7 +190,6 @@ function setModel(id) {
   if (id === state.model || !MODELS[id].available) return;
   stopAudio();
   state.model = id;
-  state.tip = 0;
   $("#player").hidden = true;
   $("#notice").hidden = true;
   renderAll();
@@ -270,8 +230,7 @@ function renderVoiceList() {
     for (const v of vs) {
       const b = document.createElement("button");
       b.className = "vopt" + (v.id === state.voice[m.id] ? " is-active" : "");
-      b.innerHTML = `<span class="${avatarClass(v)}">${initials(v)}</span>
-        <span class="grow"><span>${v.name}</span><br><span class="id">${v.custom ? "CLONED" : v.id + " · " + v.gender}</span></span>`;
+      b.innerHTML = `<span class="grow"><span>${v.name}</span><br><span class="id">${v.custom ? "Cloned" : v.gender}</span></span>`;
       b.addEventListener("click", () => {
         state.voice[m.id] = v.id;
         renderVoiceCard();
@@ -289,7 +248,7 @@ const script = $("#script");
 function scriptText() { return script.innerText.replace(/\n{3,}/g, "\n\n").trim(); }
 function updateCount() {
   const n = scriptText().length;
-  $("#charCount").textContent = `${n.toLocaleString()} chars`;
+  $("#charCount").textContent = `${n.toLocaleString()} characters`;
   $("#generateBtn").disabled = n === 0;
 }
 script.addEventListener("input", updateCount);
@@ -714,14 +673,16 @@ const storage = {
     }
     return bytes;
   },
+  /** Fills the "saved in this browser" row of each model card on the About page. */
   async refresh() {
-    const id = state.model;
-    try {
-      const bytes = await this.size(id);
-      if (id !== state.model) return; // the model changed while measuring
-      $("#storage").hidden = bytes === 0;
-      $("#storageText").textContent = `${MODELS[id].name} saved in this browser · ${MB(bytes)} MB`;
-    } catch { $("#storage").hidden = true; }
+    for (const row of $$("#aboutGrid .storage")) {
+      const id = row.dataset.id;
+      try {
+        const bytes = await this.size(id);
+        row.hidden = bytes === 0;
+        $("span", row).textContent = `Saved in this browser · ${MB(bytes)} MB`;
+      } catch { row.hidden = true; }
+    }
   },
   async remove(id) {
     RUNNERS[id].engine.cancel();
@@ -729,37 +690,26 @@ const storage = {
     await this.refresh();
   },
 };
-let delTimer;
-$("#storageDel").addEventListener("click", async () => {
-  const b = $("#storageDel");
-  if (!b.classList.contains("confirm")) {
-    b.classList.add("confirm");
-    b.textContent = "Confirm delete";
-    clearTimeout(delTimer);
-    delTimer = setTimeout(() => { b.classList.remove("confirm"); b.textContent = "Delete"; }, 4000);
-    return;
-  }
-  clearTimeout(delTimer);
-  b.classList.remove("confirm");
-  b.textContent = "Delete";
-  stopAudio();
-  const m = model();
-  await storage.remove(m.id);
-  const n = $("#notice");
-  n.hidden = false;
-  n.textContent = `${m.name} was deleted from this browser. It will download again the next time you press Generate. Other browsers and devices keep their own copy.`;
-  toast("Model deleted from this browser.");
-});
-storage.refresh();
 
 /* ---------- generate ---------- */
-let lastSegments = null, genBusy = false;
-function setGenBusy(on) {
+let lastSegments = null, genBusy = false, genEngine = null, genStopped = false;
+function setGenBusy(on, engine = null) {
   genBusy = on;
+  genEngine = on ? engine : null;
+  if (on) genStopped = false;
   const b = $("#generateBtn");
   b.setAttribute("aria-busy", String(on));
   b.title = on ? "Working… click to see the download progress" : "";
+  $("#stopBtn").hidden = !on || !engine;
+  $("#clearBtn").hidden = on && !!engine;
 }
+// Stopping ends the model's worker. The model stays saved, so the next Generate reloads it in a few seconds.
+$("#stopBtn").addEventListener("click", () => {
+  if (!genEngine) return;
+  genStopped = true;
+  download.close();
+  genEngine.cancel();
+});
 $("#generateBtn").addEventListener("click", async () => {
   const text = scriptText();
   if (!text) return;
@@ -767,21 +717,20 @@ $("#generateBtn").addEventListener("click", async () => {
   // While busy the button stays clickable: during a download it reopens the download popup.
   if (genBusy) { download.show(); return; }
   stopAudio();
-  setGenBusy(true);
+  const run = RUNNERS[m.id];
+  setGenBusy(true, run && run.engine);
   let src, segs = null;
 
-  const run = RUNNERS[m.id];
   if (run) {
     try {
       const r = await runModel(m.id, run.clean(text), run.opts(v, state.settings[m.id]), { button: btn });
       src = r.url; segs = r.segs;
-      n.hidden = false;
-      n.textContent = `Made on this device with ${m.name} · ${v.id} · ${r.secs.toFixed(1)} s of audio in ${r.took.toFixed(1)} s.`;
+      n.hidden = true;
     } catch (err) {
       setGenBusy(false);
       n.hidden = false;
-      n.textContent = err.cancelled
-        ? "Download cancelled. Press Generate to start it again."
+      n.textContent = genStopped ? "Stopped."
+        : err.cancelled ? "Download cancelled. Press Generate to start it again."
         : `${m.name} couldn't run: ${err.message}. Check your internet connection for the first download, then try again.`;
       return;
     }
@@ -934,8 +883,7 @@ function renderCloneList() {
   for (const v of state.clones) {
     const row = document.createElement("div");
     row.className = "row-item";
-    row.innerHTML = `<span class="avatar c" style="width:34px;height:34px;font-size:11px">${initials(v)}</span>
-      <div class="grow"><p class="t">${escapeHtml(v.name)}</p><p class="m">Cloned · Pocket TTS</p></div>
+    row.innerHTML = `<div class="grow"><p class="t">${escapeHtml(v.name)}</p><p class="m">Cloned · Pocket TTS</p></div>
       <button class="btn btn-line mono use">Use</button>
       <button class="icon-btn del" aria-label="Delete"><svg viewBox="0 0 20 20"><path d="M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10"/></svg></button>`;
     $(".use", row).addEventListener("click", () => {
@@ -1009,20 +957,43 @@ function renderHistory() {
 function renderAbout() {
   $("#aboutGrid").innerHTML = Object.values(MODELS).map(m => `
     <div class="card">
-      <h4>${m.name}</h4>
+      <h4>${m.name} <span class="ver">${m.version}</span></h4>
+      <p class="line">${m.line}</p>
       <p>${m.about}</p>
-      <div class="facts">
-        <span>${m.params} params</span><span>${m.download}</span><span>${m.rate}</span>
-        <span>${m.voicesLabel || m.voices.length + " voices"}</span>${m.clone ? "<span>Voice cloning</span>" : ""}<span>${m.license}</span>
-      </div>
+      <dl class="facts">
+        <dt>Size</dt><dd>${m.params} parameters · ${m.download}</dd>
+        <dt>Audio</dt><dd>${m.rate}</dd>
+        <dt>Voices</dt><dd>${m.voicesLabel || m.voices.length + " voices"}${m.clone ? " + your own" : ""}</dd>
+        <dt>Licence</dt><dd>${m.license}</dd>
+      </dl>
+      ${RUNNERS[m.id] ? `<div class="storage" data-id="${m.id}" hidden><span></span>
+        <button title="Remove the downloaded model from this browser. Other browsers and devices keep their own copy.">Delete</button></div>` : ""}
     </div>`).join("") + `
     <div class="card">
       <h4>How it runs</h4>
-      <p>Zpeak is a static page with no server behind it. The first time you press Generate, your browser downloads the model from Hugging Face and keeps it for next time. After that, the speech is made on your laptop or phone, and your text never leaves it. Kokoro-82M, Supertonic 3 and Pocket TTS work today, and Pocket TTS can copy a voice from your own clip. MMS-TTS is not connected yet.</p>
+      <p>Zpeak is a static page with no server behind it. The first time you use a model, your browser downloads it from Hugging Face and keeps it for next time. After that, speech is made on your laptop or phone and your text never leaves it.</p>
+      <p>${window.crossOriginIsolated ? "This browser lets Zpeak use several CPU cores, which makes Kokoro-82M faster." : "This browser runs Zpeak on one CPU core."} Press <kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"}</kbd> + <kbd>Enter</kbd> in the Studio to generate.</p>
     </div>`;
+  for (const row of $$("#aboutGrid .storage")) {
+    const b = $("button", row), id = row.dataset.id;
+    let timer;
+    b.addEventListener("click", async () => {
+      if (!b.classList.contains("confirm")) {
+        b.classList.add("confirm");
+        b.textContent = "Confirm delete";
+        clearTimeout(timer);
+        timer = setTimeout(() => { b.classList.remove("confirm"); b.textContent = "Delete"; }, 4000);
+        return;
+      }
+      clearTimeout(timer);
+      stopAudio();
+      await storage.remove(id);
+      toast(`${MODELS[id].name} deleted from this browser. It downloads again next time you use it.`);
+    });
+  }
+  storage.refresh();
 }
 
 /* ---------- boot ---------- */
-if (/Mac|iPhone|iPad/.test(navigator.platform)) $$(".shortcut kbd").forEach(k => { if (k.textContent === "Ctrl") k.textContent = "⌘"; });
 updateCount();
 if (location.hash === "#studio") openStudio();
