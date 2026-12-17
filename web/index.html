@@ -2,8 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zpeak</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Zpeak: free text to speech that runs in your browser. Your text never leaves your device.">
+<title>Zpeak · Text to speech in your browser</title>
 <script src="coi.js"></script>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -11,159 +14,239 @@
 <link rel="apple-touch-icon" href="assets/favicon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" crossorigin="anonymous">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
 <!-- ============ LANDING ============ -->
 <section id="landing" class="landing" aria-label="Welcome">
-  <div class="landing-inner">
-    <h1 class="logo-hero"><img src="assets/zpeak-logo-black.png" alt="Zpeak" width="1000" height="544"></h1>
+  <header class="l-nav">
+    <span class="l-brand"><img src="assets/zpeak-z.png" alt="" class="brand-logo" width="128" height="128"><span>Zpeak</span></span>
+    <span class="l-nav-note">Free · No sign-up · Open models</span>
+  </header>
 
-    <div class="landing-copy">
-
-    <p class="landing-title">Text to speech that runs in your browser.</p>
-    <p class="landing-sub">Type something and hear it read aloud. The voice is made on your own laptop or phone, so your text is never sent to a server.</p>
-
-    <button id="enterStudio" class="btn btn-dark btn-lg">Enter Studio <span class="kbd">↵</span></button>
-
-    <ul class="landing-models mono">
-      <li class="live">Kokoro-82M</li><li class="live">Supertonic 3</li><li class="live">Pocket TTS</li>
-    </ul>
+  <div class="l-hero">
+    <div class="l-copy">
+      <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Runs entirely in your browser</p>
+      <h1 class="l-title">Turn any text into natural speech, <span class="u">right on your device.</span></h1>
+      <p class="l-sub">Type or paste something, pick a voice and press Generate. The voice is made on your own laptop or phone, so your words are never uploaded.</p>
+      <div class="l-cta">
+        <button id="enterStudio" class="btn btn-primary btn-lg">Open the Studio
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>
+        </button>
+        <span class="l-hint">or press <kbd>Enter</kbd></span>
+      </div>
+    </div>
+    <div class="l-art" aria-hidden="false">
+      <h2 class="logo-hero"><img src="assets/zpeak-logo-black.png" alt="Zpeak" width="1000" height="544"></h2>
     </div>
   </div>
+
+  <ol class="l-steps" aria-label="How it works">
+    <li><span class="step-n">1</span><div><b>Write</b><p>Type or paste up to a few paragraphs.</p></div></li>
+    <li><span class="step-n">2</span><div><b>Choose a voice</b><p>Three models, dozens of voices, or clone your own.</p></div></li>
+    <li><span class="step-n">3</span><div><b>Listen and download</b><p>Follow along word by word, then save a WAV.</p></div></li>
+  </ol>
+
+  <ul class="l-models" aria-label="Models">
+    <li><span class="live-dot" aria-hidden="true"></span><b>Kokoro-82M</b><span>Most natural on a CPU</span></li>
+    <li><span class="live-dot" aria-hidden="true"></span><b>Supertonic 3</b><span>Fast, 31 languages</span></li>
+    <li><span class="live-dot" aria-hidden="true"></span><b>Pocket TTS</b><span>Clone a voice from 10 s</span></li>
+    <li class="soon-item"><b>MMS-TTS</b><span>Coming soon</span></li>
+  </ul>
 </section>
 
 <!-- ============ STUDIO ============ -->
 <div id="studio" class="studio" hidden>
 
   <header class="topbar">
-    <button class="brand" id="toLanding" title="Back to start">
-      <img src="assets/zpeak-z.png" alt="Zpeak" class="brand-logo">
+    <button class="brand" id="toLanding" title="Back to the start page">
+      <img src="assets/zpeak-z.png" alt="" class="brand-logo" width="128" height="128"><span>Zpeak</span>
     </button>
-    <nav class="topnav mono" aria-label="Main">
-      <button data-view="tts" class="is-active">Studio</button>
-      <button data-view="compare">Compare</button>
-      <button data-view="about">About</button>
+    <nav class="tabs" aria-label="Main">
+      <button data-view="tts" class="is-active">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h1M6 7v6M9 4v12M12 7v6M15 9v2M17 10h0"/></svg><span>Speak</span>
+      </button>
+      <button data-view="clone" id="sideClone" title="Make a Pocket TTS voice from your own recording">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 10a6 6 0 0 0 12 0M10 16v2"/></svg><span>Clone</span>
+      </button>
+      <button data-view="compare">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v12M10 7v9M16 10v6"/></svg><span>Compare</span>
+      </button>
+      <button data-view="history">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg><span>History</span>
+        <span class="count" id="historyCount"></span>
+      </button>
+      <button data-view="about">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.5v0"/></svg><span>About</span>
+      </button>
     </nav>
-    <div class="device mono" id="deviceStatus" title="Where the models will run">
-      <span class="dot"></span><span id="deviceText">Checking device…</span>
+    <div class="device" id="deviceStatus" title="Where the models will run">
+      <span class="dot" aria-hidden="true"></span><span id="deviceText">Checking device…</span>
     </div>
   </header>
-
-  <aside class="sidebar" aria-label="Sections">
-    <p class="side-label mono">Studio</p>
-    <button class="side-item is-active" data-view="tts">
-      <svg viewBox="0 0 20 20"><path d="M3 10h2M7 6v8M11 3v14M15 7v6M17 10h0"/></svg>Text to Speech
-    </button>
-    <button class="side-item" data-view="clone" id="sideClone" title="Make a Pocket TTS voice from your own recording">
-      <svg viewBox="0 0 20 20"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 10a6 6 0 0 0 12 0M10 16v2"/></svg>Voice Cloning
-    </button>
-    <p class="side-label mono">Library</p>
-    <button class="side-item" data-view="compare">
-      <svg viewBox="0 0 20 20"><path d="M4 4v12M10 7v9M16 10v6"/></svg>Compare Models
-    </button>
-    <button class="side-item" data-view="history">
-      <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg>History
-      <span class="count mono" id="historyCount">0</span>
-    </button>
-    <div class="side-foot">
-      <button class="side-item" data-view="about">
-        <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.5v0"/></svg>About the models
-      </button>
-    </div>
-  </aside>
 
   <main class="main">
 
     <!-- TTS view -->
-    <section class="view" data-view="tts">
-      <div class="canvas">
-        <div class="canvas-head">
-          <h2>Text to Speech Playground</h2>
-          <span class="mono muted" id="modelBadge">Kokoro-82M</span>
-        </div>
+    <section class="view" data-view="tts" aria-label="Text to speech">
+      <div class="workspace">
 
-        <div id="script" class="script" contenteditable="plaintext-only" spellcheck="false"
-             data-placeholder="Type or paste what you want to hear…">Paste a paragraph here and press Generate. Zpeak reads it aloud with a voice model that runs on this device, so nothing you write is uploaded.
-
-Try changing the voice or the speed on the right, then generate again to compare.</div>
-
-        <div class="player" id="player" hidden>
-          <button class="icon-btn dark" id="playBtn" aria-label="Play">
-            <svg viewBox="0 0 20 20" class="i-play"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg>
-            <svg viewBox="0 0 20 20" class="i-pause"><path d="M6 4v12M14 4v12"/></svg>
-          </button>
-          <canvas id="wave" class="wave" height="40"></canvas>
-          <span class="mono time" id="time">0:00</span>
-          <a class="icon-btn" id="download" download aria-label="Download">
-            <svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 17h12"/></svg>
-          </a>
-        </div>
-        <p class="notice mono" id="notice" hidden></p>
-
-        <div class="composer">
-          <div class="chips" id="chips"></div>
-          <div class="composer-right">
-            <span class="mono muted" id="charCount">0 chars</span>
-            <button class="btn btn-ghost mono" id="clearBtn">Clear</button>
-            <button class="btn btn-dark mono" id="generateBtn">Generate</button>
+        <div class="editor">
+          <div class="editor-head">
+            <div>
+              <h1 class="view-title">Text to speech</h1>
+              <p class="view-sub">Reading with <b id="modelBadge">Kokoro-82M</b></p>
+            </div>
+            <span class="count-pill" id="charCount">0 chars</span>
           </div>
+
+          <div class="script-wrap">
+            <div id="script" class="script" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Text to read aloud"
+                 data-placeholder="Type or paste what you want to hear…">Paste a paragraph here and press Generate. Zpeak reads it aloud with a voice model that runs on this device, so nothing you write is uploaded.
+
+Try changing the voice or the speed, then generate again to compare.</div>
+          </div>
+
+          <div class="player" id="player" hidden>
+            <button class="icon-btn dark play" id="playBtn" aria-label="Play or pause">
+              <svg viewBox="0 0 20 20" class="i-play"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg>
+              <svg viewBox="0 0 20 20" class="i-pause"><path d="M7 4v12M13 4v12"/></svg>
+            </button>
+            <canvas id="wave" class="wave" height="40" aria-label="Waveform. Click to jump."></canvas>
+            <span class="time" id="time">0:00</span>
+            <a class="icon-btn" id="download" download aria-label="Download WAV" title="Download WAV">
+              <svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 17h12"/></svg>
+            </a>
+          </div>
+          <p class="notice" id="notice" role="status" hidden></p>
+
+          <div class="composer">
+            <div class="chips" id="chips"></div>
+            <div class="composer-right">
+              <button class="btn btn-ghost" id="clearBtn">Clear</button>
+              <button class="btn btn-primary btn-gen" id="generateBtn">Generate</button>
+            </div>
+          </div>
+          <p class="shortcut">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to generate</p>
         </div>
+
+        <!-- Settings panel -->
+        <aside class="panel" aria-label="Model, voice and settings">
+
+          <section class="p-sec model-pick">
+            <h2 class="p-label"><span class="p-n">1</span>Model</h2>
+            <div class="model-drop">
+            <button class="model-btn" id="modelBtn" aria-haspopup="listbox" aria-expanded="false">
+              <span class="model-ico" aria-hidden="true">
+                <svg viewBox="0 0 20 20"><path d="M3 10h1M6 7v6M9 4v12M12 7v6M15 9v2M17 10h0"/></svg>
+              </span>
+              <span class="model-txt">
+                <span class="model-name"><span id="modelName">Kokoro-82M</span> <span class="ver" id="modelVer">v1.0</span></span>
+                <span class="model-line" id="modelLine">Most natural voice on a CPU</span>
+              </span>
+              <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg>
+            </button>
+            <div class="model-menu" id="modelMenu" role="listbox" hidden></div>
+            </div>
+            <div class="storage" id="storage" hidden>
+              <span id="storageText">Saved on this device</span>
+              <button id="storageDel" title="Remove the downloaded model from this browser. Other browsers and devices keep their own copy.">Delete</button>
+            </div>
+          </section>
+
+          <section class="p-sec">
+            <h2 class="p-label"><span class="p-n">2</span>Voice</h2>
+            <div class="voice-card">
+              <div class="voice-row">
+                <div class="avatar" id="voiceAvatar">AH</div>
+                <div class="voice-meta">
+                  <p class="voice-name" id="voiceName">Heart</p>
+                  <p class="voice-desc" id="voiceDesc">American English · Female</p>
+                </div>
+                <button class="icon-btn" id="previewBtn" aria-label="Preview voice" title="Preview">
+                  <svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg>
+                </button>
+              </div>
+              <div class="voice-actions">
+                <button class="btn btn-line" id="changeVoiceBtn">Change voice</button>
+                <button class="btn btn-line" id="cloneVoiceBtn">Clone a voice</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="p-sec">
+            <div class="settings-head">
+              <h2 class="p-label"><span class="p-n">3</span>Settings</h2>
+              <button class="reset" id="resetBtn">Reset</button>
+            </div>
+            <div id="settings" class="settings"></div>
+          </section>
+
+          <section class="tips" aria-live="polite">
+            <svg viewBox="0 0 20 20" aria-hidden="true" class="tips-ico"><path d="M7.5 15h5M8 17.5h4M10 2.5a5 5 0 0 0-3 9c.6.5 1 1.2 1 2V14h4v-.5c0-.8.4-1.5 1-2a5 5 0 0 0-3-9z"/></svg>
+            <div class="tips-txt">
+              <p class="tips-title" id="tipTitle">Tips</p>
+              <p class="tips-body" id="tipBody"></p>
+              <div class="dots" id="tipDots"></div>
+            </div>
+          </section>
+        </aside>
       </div>
     </section>
 
     <!-- Clone view -->
     <section class="view" data-view="clone" hidden>
       <div class="page">
-        <h2>Voice Cloning</h2>
+        <h1 class="view-title">Voice cloning</h1>
         <p class="lede">Make a voice from a short recording. Only <b>Pocket TTS</b> can do this; the other two models use preset voices.</p>
 
         <div class="clone-grid">
           <div class="card">
-            <p class="card-label mono">1 · Your sample</p>
+            <p class="card-label"><span class="p-n">1</span>Your sample</p>
             <div class="rec" id="rec">
               <button class="rec-btn" id="recBtn" aria-label="Record">
                 <svg viewBox="0 0 20 20"><rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4 10a6 6 0 0 0 12 0M10 16v2"/></svg>
               </button>
               <div>
                 <p class="rec-state" id="recState">Record 5–10 seconds</p>
-                <p class="mono muted small" id="recTimer">0.0 s</p>
+                <p class="muted small" id="recTimer">0.0 s</p>
               </div>
             </div>
-            <div class="or mono">or</div>
+            <div class="or">or</div>
             <label class="upload">
               <input type="file" id="uploadInput" accept="audio/*">
-              <span>Upload a .wav or .mp3</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3M6 7l4-4 4 4M4 13v3h12v-3"/></svg>
+              <span>Upload a WAV or MP3</span>
             </label>
             <audio id="clonePreview" controls hidden></audio>
           </div>
 
           <div class="card">
-            <p class="card-label mono">2 · Name and consent</p>
+            <p class="card-label"><span class="p-n">2</span>Name and consent</p>
             <label class="field">
-              <span class="mono small muted">Voice name</span>
+              <span class="field-label">Voice name</span>
               <input type="text" id="cloneName" placeholder="My voice" maxlength="32">
             </label>
             <label class="check">
               <input type="checkbox" id="cloneConsent">
               <span>This is my own voice, or I have the speaker's permission to clone it.</span>
             </label>
-            <button class="btn btn-dark mono" id="cloneSave" disabled>Save voice</button>
-            <p class="mono muted small">Tips: a quiet room, one speaker, natural pace, no music.</p>
+            <button class="btn btn-primary" id="cloneSave" disabled>Save voice</button>
+            <p class="muted small">Tips: a quiet room, one speaker, natural pace, no music.</p>
           </div>
         </div>
 
-        <h3 class="sub mono">Your cloned voices</h3>
+        <h2 class="sub">Your cloned voices</h2>
         <div id="cloneList" class="list empty">No cloned voices yet.</div>
       </div>
     </section>
 
     <!-- Compare view -->
     <section class="view" data-view="compare" hidden>
-      <div class="page">
-        <h2>Compare Models</h2>
+      <div class="page page-wide">
+        <h1 class="view-title">Compare models</h1>
         <p class="lede">The same line, read by each model: <i>“Delegated my whole project to an AI agent. It delegated a little too well.”</i></p>
         <div class="compare-grid" id="compareGrid"></div>
       </div>
@@ -172,8 +255,8 @@ Try changing the voice or the speed on the right, then generate again to compare
     <!-- History view -->
     <section class="view" data-view="history" hidden>
       <div class="page">
-        <h2>History</h2>
-        <p class="lede">Clips made in this session. They are not saved when you close the tab.</p>
+        <h1 class="view-title">History</h1>
+        <p class="lede">Clips made in this session. They are not saved when you close the tab, so download the ones you want to keep.</p>
         <div id="historyList" class="list empty">Nothing generated yet.</div>
       </div>
     </section>
@@ -181,63 +264,11 @@ Try changing the voice or the speed on the right, then generate again to compare
     <!-- About view -->
     <section class="view" data-view="about" hidden>
       <div class="page">
-        <h2>About the models</h2>
+        <h1 class="view-title">About the models</h1>
         <div class="about-grid" id="aboutGrid"></div>
       </div>
     </section>
   </main>
-
-  <!-- Right panel -->
-  <aside class="panel" aria-label="Voice and settings">
-    <p class="panel-label mono">Selected voice</p>
-    <div class="card voice-card">
-      <div class="voice-row">
-        <div class="avatar" id="voiceAvatar">AH</div>
-        <div class="voice-meta">
-          <p class="voice-name" id="voiceName">Heart</p>
-          <p class="voice-desc" id="voiceDesc">American English · Female</p>
-        </div>
-        <button class="icon-btn" id="previewBtn" aria-label="Preview voice" title="Preview">
-          <svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg>
-        </button>
-      </div>
-      <div class="voice-actions">
-        <button class="btn btn-line mono" id="changeVoiceBtn">Change voice</button>
-        <button class="btn btn-line mono" id="cloneVoiceBtn">Clone a voice</button>
-      </div>
-    </div>
-
-    <div class="card tips">
-      <p class="tips-title" id="tipTitle">Tips</p>
-      <p class="tips-body" id="tipBody"></p>
-      <div class="dots" id="tipDots"></div>
-    </div>
-
-    <div class="settings-head">
-      <p class="panel-label mono">Voice settings</p>
-      <button class="mono reset" id="resetBtn">Reset</button>
-    </div>
-    <div id="settings" class="settings"></div>
-
-    <div class="model-pick">
-      <p class="panel-label mono">AI model</p>
-      <button class="card model-btn" id="modelBtn" aria-haspopup="listbox" aria-expanded="false">
-        <span class="model-ico" aria-hidden="true">
-          <svg viewBox="0 0 20 20"><path d="M3 10h1M6 7v6M9 4v12M12 7v6M15 9v2M17 10h0"/></svg>
-        </span>
-        <span class="model-txt">
-          <span class="model-name"><span id="modelName">Kokoro-82M</span> <span class="ver mono" id="modelVer">v1.0</span></span>
-          <span class="model-line" id="modelLine">Most natural voice on a CPU</span>
-        </span>
-        <svg class="chev" viewBox="0 0 20 20"><path d="M7 8l3-3 3 3M7 12l3 3 3-3"/></svg>
-      </button>
-      <div class="model-menu card" id="modelMenu" role="listbox" hidden></div>
-      <div class="storage" id="storage" hidden>
-        <span class="mono" id="storageText">Saved on this device</span>
-        <button class="mono" id="storageDel" title="Remove the downloaded model from this browser. Other browsers and devices keep their own copy.">Delete</button>
-      </div>
-    </div>
-  </aside>
 </div>
 
 <!-- Voice picker -->
@@ -249,7 +280,7 @@ Try changing the voice or the speed on the right, then generate again to compare
     </div>
     <div class="sheet-tools">
       <input type="search" id="voiceSearch" placeholder="Search voices">
-      <div class="seg mono" id="genderSeg">
+      <div class="seg" id="genderSeg">
         <button data-g="all" class="is-active">All</button><button data-g="Female">Female</button><button data-g="Male">Male</button>
       </div>
     </div>
@@ -260,19 +291,19 @@ Try changing the voice or the speed on the right, then generate again to compare
 <!-- First-time model download -->
 <div class="sheet-backdrop" id="dlPopup" hidden>
   <div class="dl" role="dialog" aria-modal="true" aria-labelledby="dlTitle">
-    <p class="mono muted">First-time setup</p>
+    <p class="eyebrow-sm">First-time setup</p>
     <h3 id="dlTitle">Downloading <span id="dlModel">Kokoro-82M</span></h3>
     <p class="dl-body">The voice model is saved in this browser, so this happens only once here. After that, Zpeak works without downloading it again.</p>
     <div class="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dlBar"><span id="dlFill"></span></div>
-    <div class="dl-meta mono"><span id="dlAmount">Starting…</span><span id="dlPct">0%</span></div>
+    <div class="dl-meta"><span id="dlAmount">Starting…</span><span id="dlPct">0%</span></div>
     <div class="dl-actions">
-      <button class="btn btn-ghost mono" id="dlCancel">Cancel download</button>
-      <button class="btn btn-line mono" id="dlHide">Hide, keep downloading</button>
+      <button class="btn btn-ghost" id="dlCancel">Cancel download</button>
+      <button class="btn btn-line" id="dlHide">Hide, keep downloading</button>
     </div>
   </div>
 </div>
 
-<div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="data.js"></script>
 <script src="app.js"></script>

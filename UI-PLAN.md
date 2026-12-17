@@ -66,6 +66,16 @@ Check these ranges against each library when we wire up the engines.
 - [x] Deploy to GitHub Pages (Actions workflow on the `deploy` branch)
 - [ ] MMS-TTS (listed, greyed out)
 
+## new-ui redesign (branch `new-ui`)
+
+A cleaner, friendlier take on the same Studio. Every control, id and model wiring is unchanged.
+
+- **Landing:** headline and one primary action (Open the Studio), the logo in a card, three "how it works" steps and the model list.
+- **Studio:** the left sidebar is gone. Sections are tabs in the top bar (Speak, Clone, Compare, History, About), which become a bottom tab bar on phones.
+- **Speak:** the editor is one card with the player and Generate underneath. The right panel follows the order you work in: 1 Model, 2 Voice, 3 Settings, then tips. The model picker moved to the top because it decides which voices and settings appear.
+- **Look:** Geist type, a warm off-white surface, near-black ink and one orange accent for "what is happening now" (the spoken word, the played part of the waveform, download progress). Dark mode follows the system.
+- **Small additions:** Ctrl+Enter (Cmd+Enter on a Mac) generates; the History count shows only once there is something in it; larger tap targets and readable contrast throughout.
+
 ## Run it locally
 
 ```

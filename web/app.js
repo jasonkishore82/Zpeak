@@ -65,6 +65,8 @@ document.addEventListener("keydown", e => {
 /* ---------- views ---------- */
 function showView(name) {
   $$(".view").forEach(v => (v.hidden = v.dataset.view !== name));
+  $(".main").scrollTop = 0;
+  if (matchMedia("(max-width: 860px)").matches) scrollTo(0, 0);
   $$("[data-view]").forEach(b => {
     if (b.tagName === "BUTTON") b.classList.toggle("is-active", b.dataset.view === name);
   });
@@ -291,6 +293,13 @@ function updateCount() {
   $("#generateBtn").disabled = n === 0;
 }
 script.addEventListener("input", updateCount);
+// Ctrl+Enter (Cmd+Enter on a Mac) generates without leaving the keyboard.
+script.addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    if (!$("#generateBtn").disabled) $("#generateBtn").click();
+  }
+});
 // Firefox before plaintext-only: strip formatting on paste
 script.addEventListener("paste", e => {
   e.preventDefault();
@@ -389,7 +398,8 @@ function drawWave(canvas, peaks, progress = 0) {
   c.scale(dpr, dpr);
   const bar = 2, gap = 2, count = Math.floor(w / (bar + gap));
   const css = getComputedStyle(document.documentElement);
-  const on = css.getPropertyValue("--ink").trim(), off = css.getPropertyValue("--line-2").trim();
+  const on = (css.getPropertyValue("--wave-on") || css.getPropertyValue("--ink")).trim();
+  const off = (css.getPropertyValue("--wave-off") || css.getPropertyValue("--line-2")).trim();
   for (let i = 0; i < count; i++) {
     const p = peaks[Math.floor((i / count) * peaks.length)];
     const bh = Math.max(2, p * (h - 4));
@@ -1013,5 +1023,6 @@ function renderAbout() {
 }
 
 /* ---------- boot ---------- */
+if (/Mac|iPhone|iPad/.test(navigator.platform)) $$(".shortcut kbd").forEach(k => { if (k.textContent === "Ctrl") k.textContent = "⌘"; });
 updateCount();
 if (location.hash === "#studio") openStudio();
