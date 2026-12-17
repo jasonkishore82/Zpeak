@@ -71,6 +71,9 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg><span>History</span>
         <span class="count" id="historyCount"></span>
       </button>
+      <button data-view="models">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="5" rx="6" ry="2.5"/><path d="M4 5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/></svg><span>Models</span>
+      </button>
       <button data-view="about">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.5v0"/></svg><span>About</span>
       </button>
@@ -235,6 +238,16 @@ Try another voice or speed, then press Generate again to hear the difference.</d
         <h1 class="view-title">History</h1>
         <p class="lede">Clips made in this session. They are not saved when you close the tab, so download the ones you want to keep.</p>
         <div id="historyList" class="list empty">Nothing generated yet.</div>
+      </div>
+    </section>
+
+    <!-- Models view -->
+    <section class="view" data-view="models" hidden>
+      <div class="page">
+        <h1 class="view-title">Downloaded models</h1>
+        <p class="lede">A model is saved in this browser the first time you use it, so it doesn't download again. Each browser and device keeps its own copy.</p>
+        <div class="models-sum" id="modelsSum"></div>
+        <div id="modelsList" class="list"></div>
       </div>
     </section>
 

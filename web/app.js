@@ -72,6 +72,7 @@ function showView(name) {
   if (name === "compare") renderCompare();
   if (name === "history") renderHistory();
   if (name === "about") renderAbout();
+  if (name === "models") renderModels();
   if (name === "clone") renderClone();
   if (name !== "tts") stopAudio();
 }
@@ -673,16 +674,9 @@ const storage = {
     }
     return bytes;
   },
-  /** Fills the "saved in this browser" row of each model card on the About page. */
-  async refresh() {
-    for (const row of $$("#aboutGrid .storage")) {
-      const id = row.dataset.id;
-      try {
-        const bytes = await this.size(id);
-        row.hidden = bytes === 0;
-        $("span", row).textContent = `Saved in this browser · ${MB(bytes)} MB`;
-      } catch { row.hidden = true; }
-    }
+  /** Updates the Models tab if it is open (after a download, a delete or a generate). */
+  refresh() {
+    if (!$('.view[data-view="models"]').hidden) renderModels();
   },
   async remove(id) {
     RUNNERS[id].engine.cancel();
@@ -953,6 +947,75 @@ function renderHistory() {
   }
 }
 
+/* ---------- models: what is saved in this browser ---------- */
+const sizeText = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1048576)) + " MB";
+let modelsRender = 0;
+async function renderModels() {
+  const mine = ++modelsRender;
+  const rows = await Promise.all(Object.values(MODELS).map(async m => {
+    let bytes = 0;
+    if (RUNNERS[m.id]) { try { bytes = await storage.size(m.id); } catch {} }
+    return { m, bytes };
+  }));
+  let est = null;
+  try { est = navigator.storage && await navigator.storage.estimate(); } catch {}
+  if (mine !== modelsRender) return; // a newer render started meanwhile
+
+  // A model counts as saved once most of its download is in the cache; less than that is a download in progress or cut short.
+  const full = r => r.bytes >= 0.8 * parseFloat(r.m.download.replace(/[^\d.]/g, " ").trim()) * 1048576;
+  const saved = rows.filter(r => r.bytes > 0 && full(r)), total = rows.reduce((a, r) => a + r.bytes, 0);
+  const usable = rows.filter(r => RUNNERS[r.m.id]).length;
+  $("#modelsSum").innerHTML = `
+    <div><span class="big">${saved.length} of ${usable}</span><span class="small muted">models saved</span></div>
+    <div><span class="big">${total ? sizeText(total) : "0 MB"}</span><span class="small muted">used by models</span></div>
+    ${est && est.quota ? `<div><span class="big">${sizeText(est.quota - est.usage)}</span><span class="small muted">space left for this site</span></div>` : ""}`;
+
+  const box = $("#modelsList");
+  box.innerHTML = "";
+  for (const r of rows) {
+    const { m, bytes } = r, partial = bytes > 0 && !full(r);
+    const row = document.createElement("div");
+    row.className = "row-item model-row";
+    const status = !RUNNERS[m.id] ? `<span class="tag">Coming soon</span>`
+      : partial ? `<span class="tag">Partly downloaded · ${sizeText(bytes)}</span>`
+      : bytes ? `<span class="tag ok">Saved · ${sizeText(bytes)}</span>`
+      : `<span class="tag">Not downloaded</span>`;
+    const meta = !RUNNERS[m.id] ? `${m.download} when it's added`
+      : partial ? `Finishes downloading (${m.download} in all) the next time you use it`
+      : bytes ? `${m.params} parameters · ${m.license}`
+      : `Downloads ${m.download} the first time you use it`;
+    row.innerHTML = `
+      <div class="grow"><p class="t">${m.name} <span class="ver">${m.version}</span></p><p class="m">${meta}</p></div>
+      ${status}
+      ${RUNNERS[m.id] ? `<button class="btn btn-line use">${state.model === m.id ? "In use" : "Use"}</button>` : ""}
+      ${bytes ? `<button class="btn btn-line del" title="Remove it from this browser. Other browsers and devices keep their own copy.">Delete</button>` : ""}`;
+    const use = $(".use", row);
+    if (use) {
+      use.disabled = state.model === m.id;
+      use.addEventListener("click", () => { setModel(m.id); showView("tts"); });
+    }
+    const del = $(".del", row);
+    if (del) {
+      let timer;
+      del.addEventListener("click", async () => {
+        if (!del.classList.contains("confirm")) {
+          del.classList.add("confirm");
+          del.textContent = "Confirm delete";
+          clearTimeout(timer);
+          timer = setTimeout(() => { del.classList.remove("confirm"); del.textContent = "Delete"; }, 4000);
+          return;
+        }
+        clearTimeout(timer);
+        del.disabled = true;
+        stopAudio();
+        await storage.remove(m.id);
+        toast(`${m.name} deleted from this browser. It downloads again next time you use it.`);
+      });
+    }
+    box.appendChild(row);
+  }
+}
+
 /* ---------- about ---------- */
 function renderAbout() {
   $("#aboutGrid").innerHTML = Object.values(MODELS).map(m => `
@@ -966,32 +1029,12 @@ function renderAbout() {
         <dt>Voices</dt><dd>${m.voicesLabel || m.voices.length + " voices"}${m.clone ? " + your own" : ""}</dd>
         <dt>Licence</dt><dd>${m.license}</dd>
       </dl>
-      ${RUNNERS[m.id] ? `<div class="storage" data-id="${m.id}" hidden><span></span>
-        <button title="Remove the downloaded model from this browser. Other browsers and devices keep their own copy.">Delete</button></div>` : ""}
     </div>`).join("") + `
     <div class="card">
       <h4>How it runs</h4>
       <p>Zpeak is a static page with no server behind it. The first time you use a model, your browser downloads it from Hugging Face and keeps it for next time. After that, speech is made on your laptop or phone and your text never leaves it.</p>
       <p>${window.crossOriginIsolated ? "This browser lets Zpeak use several CPU cores, which makes Kokoro-82M faster." : "This browser runs Zpeak on one CPU core."} Press <kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"}</kbd> + <kbd>Enter</kbd> in the Studio to generate.</p>
     </div>`;
-  for (const row of $$("#aboutGrid .storage")) {
-    const b = $("button", row), id = row.dataset.id;
-    let timer;
-    b.addEventListener("click", async () => {
-      if (!b.classList.contains("confirm")) {
-        b.classList.add("confirm");
-        b.textContent = "Confirm delete";
-        clearTimeout(timer);
-        timer = setTimeout(() => { b.classList.remove("confirm"); b.textContent = "Delete"; }, 4000);
-        return;
-      }
-      clearTimeout(timer);
-      stopAudio();
-      await storage.remove(id);
-      toast(`${MODELS[id].name} deleted from this browser. It downloads again next time you use it.`);
-    });
-  }
-  storage.refresh();
 }
 
 /* ---------- boot ---------- */
