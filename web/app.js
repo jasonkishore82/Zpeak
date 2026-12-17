@@ -1,5 +1,5 @@
-/* Zpeak UI. Kokoro-82M (kokoro-worker.js) and Supertonic 3 (supertonic-worker.js) run for
-   real in the browser. Pocket TTS and MMS-TTS are not connected yet. */
+/* Zpeak UI. Kokoro-82M (kokoro-worker.js), Supertonic 3 (supertonic-worker.js) and Pocket TTS
+   (pocket-worker.js, with voice cloning) run for real in the browser. MMS-TTS is not connected yet. */
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -106,7 +106,7 @@ function renderVoiceCard() {
   av.textContent = initials(v);
   $("#voiceName").textContent = v.name;
   $("#voiceDesc").textContent = v.custom ? "Cloned voice · Pocket TTS" : `${v.lang} · ${v.gender} · ${v.id}`;
-  const canPreview = m.id === "kokoro" || v.id === m.sampleVoice || v.custom;
+  const canPreview = !!RUNNERS[m.id] || v.id === m.sampleVoice || v.custom;
   $("#previewBtn").disabled = !canPreview;
   $("#previewBtn").title = canPreview ? "Preview" : "Preview will work once the engine is connected";
 }
@@ -503,6 +503,7 @@ const makeEngine = file => ({
 const engines = {
   kokoro: makeEngine("kokoro-worker.js"),
   supertonic: makeEngine("supertonic-worker.js"),
+  pocket: makeEngine("pocket-worker.js"),
 };
 
 function encodeWav(samples, rate) {
@@ -573,6 +574,13 @@ const RUNNERS = {
     clean: t => t,
     opts: (v, s) => ({ voice: v.id, speed: s.speed, lang: s.lang, steps: s.steps, pause: s.pause }),
     caches: [{ name: "zpeak-supertonic" }],
+  },
+  pocket: {
+    engine: engines.pocket,
+    clean: t => t,
+    // A cloned voice sends its clip (mono, 24 kHz) so the worker can encode it the first time.
+    opts: (v, s) => ({ voice: v.id, temp: s.temp, clip: v.custom ? v.pcm : null }),
+    caches: [{ name: "zpeak-pocket" }],
   },
 };
 
@@ -870,9 +878,31 @@ function setCloneClip(url) {
   p.hidden = false;
   updateCloneSave();
 }
-$("#cloneSave").addEventListener("click", () => {
+/** Decodes a recorded or uploaded clip to mono at 24 kHz (what Pocket TTS expects), up to 10 s. */
+async function clipToPcm(url) {
+  const RATE = 24000;
+  const buf = await (await fetch(url)).arrayBuffer();
+  const decoded = await new OfflineAudioContext(1, RATE, RATE).decodeAudioData(buf);
+  const len = Math.min(decoded.length, RATE * 10);
+  const out = new Float32Array(len);
+  for (let c = 0; c < decoded.numberOfChannels; c++) {
+    const ch = decoded.getChannelData(c);
+    for (let i = 0; i < len; i++) out[i] += ch[i] / decoded.numberOfChannels;
+  }
+  return out;
+}
+
+$("#cloneSave").addEventListener("click", async () => {
   const name = $("#cloneName").value.trim() || `My voice ${state.clones.length + 1}`;
-  const v = { id: "clone-" + Date.now(), name, lang: "English", gender: "Cloned", custom: true, url: cloneBlobUrl };
+  let pcm;
+  try {
+    pcm = await clipToPcm(cloneBlobUrl);
+  } catch {
+    toast("That clip couldn't be read. Try another recording or a WAV or MP3 file.");
+    return;
+  }
+  if (pcm.length < 24000 * 2) { toast("That clip is too short. Use 5–10 seconds of speech."); return; }
+  const v = { id: "clone-" + Date.now(), name, lang: "English", gender: "Cloned", custom: true, url: cloneBlobUrl, pcm };
   state.clones.unshift(v);
   state.voice.pocket = v.id;
   cloneBlobUrl = null;
@@ -978,7 +1008,7 @@ function renderAbout() {
     </div>`).join("") + `
     <div class="card">
       <h4>How it runs</h4>
-      <p>Zpeak is a static page with no server behind it. The first time you press Generate, your browser downloads the model from Hugging Face and keeps it for next time. After that, the speech is made on your laptop or phone, and your text never leaves it. Kokoro-82M and Supertonic 3 work today. Pocket TTS and MMS-TTS are not connected yet.</p>
+      <p>Zpeak is a static page with no server behind it. The first time you press Generate, your browser downloads the model from Hugging Face and keeps it for next time. After that, the speech is made on your laptop or phone, and your text never leaves it. Kokoro-82M, Supertonic 3 and Pocket TTS work today, and Pocket TTS can copy a voice from your own clip. MMS-TTS is not connected yet.</p>
     </div>`;
 }
 

@@ -1,0 +1,4 @@
+pocket-tts-js 0.1.0 from npm (src/tokenizer.js and src/binary.js, unchanged).
+License: MIT, Copyright (c) 2026 vlapky. https://github.com/vlapky/pocket-tts-js
+The inference loop in ../../pocket-worker.js is adapted from that package's src/worker.js.
+Model weights: Kyutai Pocket TTS (CC BY 4.0), ONNX export at huggingface.co/vlapky/pocket-tts-onnx.

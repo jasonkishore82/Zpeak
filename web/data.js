@@ -101,10 +101,10 @@ const MODELS = {
     version: "Kyutai",
     line: "Voice cloning · English",
     params: "100M",
-    download: "≈ 230 MB",
+    download: "≈ 200 MB",
     rate: "24 kHz",
-    license: "Check model card",
-    available: false,
+    license: "CC BY 4.0",
+    available: true,
     clone: true,
     sample: "samples/pocket-tts-alba.wav",
     sampleVoice: "alba",
@@ -122,7 +122,7 @@ const MODELS = {
       ["Temperature changes the delivery", "Lower values sound steady and even. Higher values add variety, but can drift."],
       ["Ask before you clone", "Only clone your own voice, or a voice you have clear permission to use."],
     ],
-    about: "A lightweight model by Kyutai that streams in real time on a CPU. It can copy a voice from a few seconds of audio.",
+    about: "A lightweight model by Kyutai, running in your browser through ONNX Runtime Web. It has 8 English voices and can copy a voice from 5–10 seconds of audio, which never leaves your device. The first run downloads about 200 MB.",
   },
 
   mms: {
