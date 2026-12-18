@@ -5,10 +5,21 @@ import { KokoroTTS, TextSplitterStream } from "./vendor/kokoro-js/kokoro.web.js"
 const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
 let loading = null;
 
+/** True when the model file is already in the browser's cache (transformers.js keeps it in
+    "transformers-cache"), so loading it is not a download. */
+async function isCached() {
+  try {
+    if (!(await caches.has("transformers-cache"))) return false;
+    const keys = await (await caches.open("transformers-cache")).keys();
+    return keys.some(r => r.url.includes(MODEL_ID) && /\/onnx\/model[^/]*\.onnx$/.test(r.url));
+  } catch { return false; }
+}
+
 function load() {
   if (!loading) {
     const files = {};
-    loading = KokoroTTS.from_pretrained(MODEL_ID, {
+    let cached = false;
+    loading = isCached().then(c => { cached = c; }).then(() => KokoroTTS.from_pretrained(MODEL_ID, {
       dtype: "q8",
       device: "wasm",
       progress_callback: p => {
@@ -16,9 +27,9 @@ function load() {
         files[p.file] = [p.loaded, p.total];
         let loaded = 0, total = 0;
         for (const [l, t] of Object.values(files)) { loaded += l; total += t; }
-        postMessage({ type: "progress", loaded, total });
+        postMessage({ type: "progress", loaded, total, cached });
       },
-    }).then(tts => { postMessage({ type: "ready" }); return tts; })
+    })).then(tts => { postMessage({ type: "ready" }); return tts; })
       .catch(err => { loading = null; throw err; });
   }
   return loading;

@@ -1,6 +1,7 @@
 /* Zpeak UI. Kokoro-82M (kokoro-worker.js), Supertonic 3 (supertonic-worker.js) and Pocket TTS
    (pocket-worker.js, with voice cloning) run for real in the browser, and so does Stable Audio 3
-   Small SFX (sfx-worker.js) on the Sound FX tab. MMS-TTS is not connected yet. */
+   Small SFX (sfx-worker.js) on the Sound FX tab. MMS-TTS (mms-worker.js) reads 11 languages,
+   one small model per language. */
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -95,7 +96,7 @@ function renderAll() {
 function renderVoiceCard() {
   const m = model(), v = currentVoice();
   $("#voiceName").textContent = v.name;
-  $("#voiceDesc").textContent = v.custom ? "Cloned voice · Pocket TTS" : `${v.lang} · ${v.gender}`;
+  $("#voiceDesc").textContent = v.custom ? "Cloned voice · Pocket TTS" : v.desc || `${v.lang} · ${v.gender}`;
   const canPreview = !!RUNNERS[m.id] || v.id === m.sampleVoice || v.custom;
   $("#previewBtn").disabled = !canPreview;
   $("#previewBtn").title = canPreview ? "Preview" : "Preview will work once the engine is connected";
@@ -133,6 +134,7 @@ function insertAtCaret(text) {
 function renderSettings() {
   const m = model(), vals = state.settings[m.id], box = $("#settings");
   box.innerHTML = "";
+  box.parentElement.hidden = !m.settings.length; // MMS-TTS has nothing to adjust
   for (const s of m.settings) {
     const row = document.createElement("div");
     row.className = "setting";
@@ -221,6 +223,10 @@ $$("#genderSeg button").forEach(b => b.addEventListener("click", () => {
 
 function renderVoiceList() {
   const m = model(), q = $("#voiceSearch").value.trim().toLowerCase();
+  // MMS-TTS voices are languages, with no gender to filter by
+  const gendered = voicesOf(m).some(v => v.gender);
+  $("#genderSeg").hidden = !gendered;
+  if (!gendered) genderFilter = "all";
   const list = voicesOf(m).filter(v =>
     (genderFilter === "all" || v.gender === genderFilter || v.custom) &&
     (!q || `${v.name} ${v.id} ${v.lang}`.toLowerCase().includes(q)));
@@ -233,7 +239,7 @@ function renderVoiceList() {
     for (const v of vs) {
       const b = document.createElement("button");
       b.className = "vopt" + (v.id === state.voice[m.id] ? " is-active" : "");
-      b.innerHTML = `<span class="grow"><span>${v.name}</span><br><span class="id">${v.custom ? "Cloned" : v.gender}</span></span>`;
+      b.innerHTML = `<span class="grow"><span>${v.name}</span><br><span class="id">${v.custom ? "Cloned" : v.gender || v.note || ""}</span></span>`;
       b.addEventListener("click", () => {
         state.voice[m.id] = v.id;
         renderVoiceCard();
@@ -431,6 +437,15 @@ $("#wave").addEventListener("click", e => {
 addEventListener("resize", () => { if (activeCanvas) drawWave(activeCanvas, currentPeaks, audio.duration ? audio.currentTime / audio.duration : 0); });
 
 /* ---------- voice engines: each model runs in its own module worker ---------- */
+/* Saved models live in the browser's storage, which the browser may clear when the disk runs low.
+   Once a model has loaded, ask for that storage to be kept (Chrome decides on its own; Firefox may ask). */
+let askedToKeep = false;
+function keepSaved() {
+  if (askedToKeep || !navigator.storage || !navigator.storage.persist) return;
+  askedToKeep = true;
+  navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
+}
+
 const makeEngine = file => ({
   worker: null, ready: false, nextId: 1, jobs: new Map(), onProgress: null,
   start() {
@@ -438,7 +453,7 @@ const makeEngine = file => ({
     this.worker = new Worker(file, { type: "module" });
     this.worker.onmessage = ({ data }) => {
       if (data.type === "progress") return this.onProgress && this.onProgress(data.loaded, data.total, data.cached);
-      if (data.type === "ready") { this.ready = true; return; }
+      if (data.type === "ready") { this.ready = true; keepSaved(); return; }
       const job = this.jobs.get(data.id);
       if (!job) return;
       if (data.type === "chunk") job.onChunk && job.onChunk(data.count, data.progress);
@@ -477,6 +492,7 @@ const engines = {
   supertonic: makeEngine("supertonic-worker.js"),
   pocket: makeEngine("pocket-worker.js"),
   sfx: makeEngine("sfx-worker.js"),
+  mms: makeEngine("mms-worker.js"),
 };
 
 function encodeWav(samples, rate) {
@@ -501,24 +517,27 @@ const download = {
   timer: null, active: false, engine: null,
   open(name, engine) {
     this.active = true;
+    this.hidden = false;
     this.engine = engine;
     $("#dlModel").textContent = name;
     $("#dlFill").style.width = "0";
     $("#dlPct").textContent = "0%";
     $("#dlAmount").textContent = "Starting…";
+    // The popup only appears once bytes actually arrive from the network (update below).
+    // A model already saved in this browser loads without it.
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => { if (this.active) this.show(); }, 700);
   },
-  show() { if (this.active) $("#dlPopup").hidden = false; },
+  show() { if (this.active) { this.hidden = false; $("#dlPopup").hidden = false; } },
   hide() { clearTimeout(this.timer); $("#dlPopup").hidden = true; },
   update(loaded, total) {
+    if (this.active && !this.hidden && $("#dlPopup").hidden) this.show();
     const pct = Math.min(100, Math.round((loaded / total) * 100));
     $("#dlFill").style.width = pct + "%";
     $("#dlBar").setAttribute("aria-valuenow", pct);
     $("#dlPct").textContent = pct + "%";
     $("#dlAmount").textContent = `${MB(loaded)} of ${MB(total)} MB`;
   },
-  close() { this.active = false; this.hide(); },
+  close() { this.active = false; this.hidden = false; this.hide(); },
 };
 $("#dlCancel").addEventListener("click", () => {
   const e = download.engine;
@@ -526,6 +545,7 @@ $("#dlCancel").addEventListener("click", () => {
   if (e) e.cancel();
 });
 $("#dlHide").addEventListener("click", () => {
+  download.hidden = true; // the user put it away: don't bring it back with the next progress update
   download.hide();
   toast("Still downloading. Click the Generate button to see progress or cancel.");
 });
@@ -555,6 +575,13 @@ const RUNNERS = {
     opts: (v, s) => ({ voice: v.id, temp: s.temp, clip: v.custom ? v.pcm : null }),
     caches: [{ name: "zpeak-pocket" }],
   },
+  mms: {
+    engine: engines.mms,
+    clean: t => t,
+    opts: v => ({ lang: v.id }),
+    key: o => o.lang, // each language is its own model: a new one loads (or downloads) first
+    caches: [{ name: "zpeak-mms" }],
+  },
   // Sound effects (its own tab). Listed here for the Models tab's size and Delete.
   sfx: { engine: engines.sfx, caches: [{ name: "zpeak-sfx" }] },
 };
@@ -562,6 +589,8 @@ const RUNNERS = {
 /** Runs a connected model and returns { url, segs, secs, took }. Status goes to the notice line and button. */
 async function runModel(id, text, opts, { button = null } = {}) {
   const eng = RUNNERS[id].engine, name = MODELS[id].name;
+  const key = RUNNERS[id].key && RUNNERS[id].key(opts);
+  if (key !== undefined && eng.key !== key) eng.ready = false;
   const n = $("#notice");
   const label = button && button.textContent;
   const setBtn = (t, level) => {
@@ -632,6 +661,7 @@ async function runModel(id, text, opts, { button = null } = {}) {
       }
       show(progress);
     });
+    if (key !== undefined) eng.key = key;
     if (genStart !== null) {
       const secs = (performance.now() - genStart) / 1000;
       if (secs > 0.5) localStorage.setItem(RATE_KEY, String(totalChars / secs));

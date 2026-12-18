@@ -34,6 +34,13 @@ const SUPERTONIC_LANGS = [
   ["vi", "Vietnamese"],
 ];
 
+// MMS-TTS languages with a browser build (Xenova/mms-tts-*) that reads plain text
+const MMS_LANGS = [
+  ["eng", "English"], ["spa", "Spanish"], ["fra", "French"], ["deu", "German"], ["por", "Portuguese"],
+  ["ron", "Romanian"], ["rus", "Russian"], ["ara", "Arabic"], ["hin", "Hindi"], ["vie", "Vietnamese"],
+  ["yor", "Yoruba"],
+];
+
 const MODELS = {
   kokoro: {
     id: "kokoro",
@@ -113,22 +120,22 @@ const MODELS = {
   mms: {
     id: "mms",
     name: "MMS-TTS",
-    version: "Meta",
-    line: "1,100+ languages · one small model per language",
+    version: "Meta · 8-bit",
+    line: "11 languages · one small model per language",
     params: "36M",
-    download: "≈ 30–150 MB per language",
+    download: "≈ 38 MB per language",
     rate: "16 kHz",
     license: "CC BY-NC 4.0 (non-commercial)",
-    available: false,
+    available: true,
     clone: false,
-    sample: null,
-    sampleVoice: null,
-    voices: [],
-    voicesLabel: "One voice per language",
-    defaultVoice: null,
+    sample: "samples/mms-tts-eng.wav",
+    sampleVoice: "eng",
+    voices: MMS_LANGS.map(([id, name]) => ({ id, name, lang: "Languages", gender: "", note: "38 MB", desc: "One voice · its own 38 MB model" })),
+    voicesLabel: "One voice per language, 11 languages",
+    defaultVoice: "eng",
     settings: [],
     tags: [],
-    about: "Meta's Massively Multilingual Speech project. Each language has its own small VITS model, so you download only the languages you use. The voice quality is plainer than Kokoro's, but no other open model covers as many languages. Its licence doesn't allow commercial use.",
+    about: "Meta's Massively Multilingual Speech project, running in your browser through ONNX Runtime Web. Each language is its own small VITS model of about 38 MB, so you download only the languages you use. The voice is plainer than Kokoro's, and it skips most numbers, so write them as words. Its licence doesn't allow commercial use.",
   },
 };
 
