@@ -402,7 +402,17 @@ select:focus, input[type=text]:focus, input[type=search]:focus { outline: none; 
 .sfx-len { flex: 1; min-width: 180px; max-width: 320px; }
 .sfx-len b { color: var(--ink); font-weight: 600; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .sfx-card .notice { margin: 0; }
-.sfx-credit { margin-top: 24px; }
+.sfx-credit { margin: 16px 0 0; flex: none; }
+/* the page fills the window: the list of sounds scrolls inside its own box, the credit stays at the bottom */
+.view[data-view="sfx"] { height: 100%; }
+.view[data-view="sfx"] .page { height: 100%; display: flex; flex-direction: column; padding-bottom: 20px; }
+.view[data-view="sfx"] .sfx-card, .view[data-view="sfx"] .lede, .view[data-view="sfx"] .view-title, .view[data-view="sfx"] .sub { flex: none; }
+.view[data-view="sfx"] .sub { margin-top: 28px; }
+#sfxList {
+  flex: 1 1 0; min-height: 160px; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 8px;
+}
+#sfxList.empty { display: flex; align-items: center; justify-content: center; background: none; border: 1.5px dashed var(--line-2); }
 .compare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
 .cmp { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
 .cmp h4 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
@@ -540,6 +550,8 @@ select:focus, input[type=text]:focus, input[type=search]:focus { outline: none; 
   .composer-right .btn-gen { flex: 1; }
   .panel { overflow: visible; gap: 12px; }
   .page { padding: 24px 16px 40px; }
+  .view[data-view="sfx"], .view[data-view="sfx"] .page { height: auto; }
+  #sfxList { flex: none; max-height: 55vh; }
   .models-sum { gap: 8px; }
   .models-sum > div { padding: 10px 12px; }
   .models-sum .big { font-size: 16px; }
