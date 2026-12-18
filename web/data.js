@@ -145,7 +145,7 @@ const SFX_MODEL = {
   rate: "44.1 kHz stereo",
   license: "Stability AI Community License",
   voicesLabel: "No voices: describe any sound",
-  about: "Stability AI's small sound-effects model, running in your browser through ONNX Runtime Web in a 4-bit build. Describe a sound and it makes up to 10 seconds of stereo audio. It is the largest download here, about 490 MB, and a short clip takes under a minute on a laptop CPU. Free for personal use and for businesses under US$1M a year; commercial use needs a free registration with Stability AI. Powered by Stability AI.",
+  about: "Stability AI's small sound-effects model, running in your browser through ONNX Runtime Web in a 4-bit build. Describe a sound and it makes up to 10 seconds of stereo audio. It is the largest download here, about 490 MB, and a short clip takes about 15 seconds through WebGPU on a laptop graphics chip, or under a minute on the CPU. Free for personal use and for businesses under US$1M a year; commercial use needs a free registration with Stability AI. Powered by Stability AI.",
 };
 const SFX_EXAMPLES = [
   ["Door", "A heavy wooden door slams shut in a stone hallway"],

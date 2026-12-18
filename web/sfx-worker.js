@@ -5,11 +5,28 @@
    Model files come from Hugging Face at a pinned revision and are kept in the Cache API
    ("zpeak-sfx"). Powered by Stability AI. Stability AI Community License; the T5Gemma text
    encoder is under the Gemma Terms of Use. */
-import * as ort from "./vendor/onnxruntime-web/ort.wasm.min.mjs";
 import { GemmaBPE } from "./vendor/gemma-bpe.js";
 
-ort.env.wasm.wasmPaths = new URL("./vendor/onnxruntime-web/", import.meta.url).href;
-ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(navigator.hardwareConcurrency || 4, 8) : 1;
+/* ---------- runtime: WebGPU when the browser has a usable GPU, otherwise CPU (WASM) ----------
+   The WebGPU build of ONNX Runtime is larger, so it's only fetched when it will be used.
+   ?device=wasm on the worker URL forces the CPU path (for testing). */
+let ort, device = "cpu";
+async function pickRuntime() {
+  const want = new URL(location.href).searchParams.get("device");
+  if (want !== "wasm" && self.navigator && navigator.gpu) {
+    try {
+      const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+      if (adapter) {
+        ort = await import("./vendor/onnxruntime-web/ort.webgpu.min.mjs");
+        ort.env.webgpu.powerPreference = "high-performance";
+        device = "gpu";
+      }
+    } catch { ort = null; device = "cpu"; }
+  }
+  if (!ort) ort = await import("./vendor/onnxruntime-web/ort.wasm.min.mjs");
+  ort.env.wasm.wasmPaths = new URL("./vendor/onnxruntime-web/", import.meta.url).href;
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(navigator.hardwareConcurrency || 4, 8) : 1;
+}
 
 const REV = "fa4a98b6ab7cd6214c65a9495f5d40b7623834f2";
 // ?base=<url> loads the same files from elsewhere (used to test against a local copy)
@@ -62,18 +79,25 @@ async function fetchCached(path) {
 let cfg, tok, sessions, loading;
 const load = () => (loading ||= doLoad());
 async function doLoad() {
+  await pickRuntime();
   progress();
   cfg = JSON.parse(new TextDecoder().decode(await fetchCached(EXTRA.config[0])));
   tok = new GemmaBPE(JSON.parse(new TextDecoder().decode(await fetchCached(EXTRA.tokenizer[0]))));
-  const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
   const make = async g => {
     const model = await fetchCached(g.model[0]);
     const externalData = [];
     for (const [p] of g.data) externalData.push({ path: p, data: await fetchCached("onnx/" + p) });
-    return ort.InferenceSession.create(model, { ...opts, externalData });
+    const create = ep => ort.InferenceSession.create(model, { executionProviders: ep, graphOptimizationLevel: "all", externalData });
+    if (device !== "gpu") return create(["wasm"]);
+    try { return await create(["webgpu", "wasm"]); }
+    catch (err) { // the GPU couldn't take this graph: run it on the CPU instead
+      console.warn("Zpeak SFX: WebGPU failed, using the CPU.", err);
+      device = "cpu";
+      return create(["wasm"]);
+    }
   };
   sessions = { text: await make(GRAPHS.text), dit: await make(GRAPHS.dit), decoder: await make(GRAPHS.decoder) };
-  postMessage({ type: "ready" });
+  postMessage({ type: "ready", device });
 }
 
 /* ---------- random numbers: seeded, standard normal ---------- */
@@ -204,6 +228,7 @@ self.onmessage = async ({ data }) => {
     const t0 = performance.now();
     const res = await generate(data, (count, of) => postMessage({ type: "chunk", id, count, progress: count / of }));
     res.took = (performance.now() - t0) / 1000;
+    res.device = device;
     postMessage({ type: "done", id, ...res }, [res.left.buffer, res.right.buffer]);
   } catch (err) {
     postMessage({ type: "error", id, message: err && err.message ? err.message : String(err) });

@@ -1062,7 +1062,7 @@ function renderSfx() {
     row.className = "row-item";
     row.innerHTML = `
       <button class="icon-btn sfx-play" aria-label="Play"><svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z" fill="currentColor" stroke="none"/></svg></button>
-      <div class="grow"><p class="t">${escapeHtml(c.text)}</p><p class="m">${c.secs} s · made in ${Math.round(c.took)} s</p></div>
+      <div class="grow"><p class="t">${escapeHtml(c.text)}</p><p class="m">${c.secs} s · made in ${Math.round(c.took)} s${c.device ? ` on the ${c.device === "gpu" ? "graphics card" : "CPU"}` : ""}</p></div>
       <a class="icon-btn" href="${c.url}" download="zpeak-sfx-${c.n}.wav" aria-label="Download WAV" title="Download WAV">
         <svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 17h12"/></svg></a>`;
     const pb = $(".sfx-play", row);
@@ -1124,7 +1124,7 @@ $("#sfxGen").addEventListener("click", async () => {
       say(`Making the sound on this device: ${pct}%`);
     });
     const url = URL.createObjectURL(encodeWavStereo(res.left, res.right, res.rate));
-    const clip = { n: sfx.clips.length + 1, text, secs, took: res.took, url };
+    const clip = { n: sfx.clips.length + 1, text, secs, took: res.took, device: res.device, url };
     sfx.clips.unshift(clip);
     n.hidden = true;
     renderSfx();
